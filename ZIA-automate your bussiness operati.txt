@@ -1,0 +1,43 @@
+ZIA-automate your bussiness operations seamlessley
+
+phase1:
+
+-- creating up the authentication
+
+-- users(super admin,platform user,bussiness members):
+-- same login register page for all
+   -- super admin creds are intailized from the .env and then the other users are created by the super admin --> user management --> platform user with multiple bussiness ids and bussiness memeber with single bussiness id (can manage everyones acess).
+platform user can create --> bussiness members with only one bussiness id and manage thier acess(can mange only bussiness members acess).
+
+--bussiness:
+  -- super admins can register a bussiness with bussiness id generated and then we can use this bussiness ids while creating the bussiness members by the platform users and the super admins for assigning the bussiness to the platform users or the bussiness members.
+
+phase2:
+
+-- after the first phase we will have a bussiness registerd in our platform and has platform users and then the bussiness user if any created by the super admin (for all bussiness onboardings)
+
+-platform user has access to all these features like:
+   -bussiness user crud and role assignment and previleage access to all the forms,workflows,dashboard in the particular bussiness which they are assigned to 
+   -dynamic form builders
+   -dynamic workflow or automation builders(not for mvp)
+   -dynamic dashboard builders
+    
+--dynamic form builder:
+  -so these are forms created for every bussiness specific by the platform user so when a form is created it is stored in the public schema as an forms with thier defentions like the field label type and versions and everything will be maintained with the respective to the bussiness id and then they will have a seperate form submissions table in thier seperate schema where it is created while registering a bussiness we will also have an seperate table created for each forms where each of them are inserted into the table after a form submission so it is stored as an raw submission for monitoring and also an insertion into the seperate table schema for future operations.
+ so they have also form defentions,validation regex fields,versions,created by,at  
+        
+--dynamic workflow or automation builder(lets keep this on hold):
+we can select the tables and execute all the scripts like selcting the top customers or the total sales calculation form date to date or the total sales made by some person like that every kind of selct scripts are created here for the tables and then can be exected and then the report generation and things like that can be done here like stock updates and then if stock goes less inform the owner about it like those tasks are done in this dynamic workflow or automation builder     
+
+--dynamic dashboard builder:
+
+we can select and desgin each of the dashboards to show the particular data we can desgin each dashboards like 
+if the bussiness members has these three roles 
+(owner,employee,customer)
+if emp sign in we can asign set the forms to all employees so that they can travse between all the forms and then fill the forms and then view all the forms that they have filled 
+if owner signs in we can set him the forms like only add credit customers and then add the stocks ,download the report everything should be only and the view all events logs and analytics in the bussiness going on like bookings appointments or total sales this months like that can be fixed here 
+if customer sign in they can see thier reoprt status and then they can download it or they can make an appointment 
+
+
+
+

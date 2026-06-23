@@ -1,0 +1,649 @@
+ZIA BACKEND — SCHEMA & ENDPOINTS REFERENCE
+==========================================
+FastAPI + PostgreSQL (asyncpg) · Phases 1–3 · 38 endpoints · 61 tests passing
+Base URL prefix: /api/v1
+Interactive docs: http://localhost:8000/docs
+
+
+════════════════════════════════════════════════════════════════
+DATABASE SCHEMA
+════════════════════════════════════════════════════════════════
+
+All tables live in public.* unless marked as per-business (biz_<hex>.*).
+
+
+────────────────────────────────────────
+PHASE 1 — Identity & RBAC
+────────────────────────────────────────
+
+public.users
+  id                  UUID PK
+  email               VARCHAR(255)      unique, indexed
+  password_hash       TEXT              bcrypt
+  first_name          VARCHAR(100)
+  last_name           VARCHAR(100)
+  phone               VARCHAR(30)
+  avatar_url          TEXT
+  platform_role       ENUM              super_admin | platform_user
+  is_active           BOOL              default true
+  email_verified      BOOL
+  phone_verified      BOOL
+  two_fa_enabled      BOOL
+  two_fa_secret       TEXT
+  last_login_at       TIMESTAMPTZ
+  password_changed_at TIMESTAMPTZ
+  metadata            JSONB
+  created_at          TIMESTAMPTZ
+  updated_at          TIMESTAMPTZ
+  deleted_at          TIMESTAMPTZ       soft delete
+
+public.user_sessions
+  id                  UUID PK
+  user_id             UUID FK → users   CASCADE
+  refresh_token_hash  TEXT              unique, never stored raw
+  device_fingerprint  TEXT
+  device_info         JSONB             user-agent etc.
+  ip_address          INET
+  last_used_at        TIMESTAMPTZ
+  expires_at          TIMESTAMPTZ
+  revoked_at          TIMESTAMPTZ       null = active
+  created_at          TIMESTAMPTZ
+
+public.businesses
+  id                  UUID PK
+  business_code       VARCHAR(30)       unique, server-generated
+  name                VARCHAR(255)
+  slug                VARCHAR(100)      unique, auto-derived from name
+  description         TEXT
+  logo_url            TEXT
+  industry            VARCHAR(100)
+  country             VARCHAR(100)
+  timezone            VARCHAR(60)       default UTC
+  schema_name         VARCHAR(63)       unique, biz_<hex>, immutable after creation
+  settings            JSONB
+  metadata            JSONB
+  is_active           BOOL
+  created_by          UUID FK → users   SET NULL
+  created_at          TIMESTAMPTZ
+  updated_at          TIMESTAMPTZ
+  deleted_at          TIMESTAMPTZ       soft delete
+
+public.business_roles
+  id                  UUID PK
+  business_id         UUID FK → businesses  CASCADE
+  name                VARCHAR(100)
+  slug                VARCHAR(100)      unique per business
+  description         TEXT
+  color               VARCHAR(20)       hex color
+  permissions         JSONB             arbitrary permission map
+  is_default          BOOL
+  display_order       INT
+  is_active           BOOL
+  created_by          UUID FK → users   SET NULL
+  created_at          TIMESTAMPTZ
+  updated_at          TIMESTAMPTZ
+  UNIQUE (business_id, slug)
+
+public.business_members
+  id                  UUID PK
+  business_id         UUID FK → businesses      CASCADE
+  user_id             UUID FK → users           CASCADE
+  role_id             UUID FK → business_roles  RESTRICT
+  custom_permissions  JSONB             per-member overrides
+  is_active           BOOL
+  assigned_by         UUID FK → users   SET NULL
+  created_at          TIMESTAMPTZ
+  updated_at          TIMESTAMPTZ
+  UNIQUE (business_id, user_id)
+
+public.platform_user_businesses
+  id                    UUID PK
+  user_id               UUID FK → users       CASCADE
+  business_id           UUID FK → businesses  CASCADE
+  can_manage_members    BOOL    default true
+  can_manage_forms      BOOL    default true
+  can_manage_dashboards BOOL    default true
+  can_manage_workflows  BOOL    default false
+  can_view_analytics    BOOL    default true
+  can_manage_settings   BOOL    default false
+  assigned_by           UUID FK → users  SET NULL
+  created_at            TIMESTAMPTZ
+  updated_at            TIMESTAMPTZ
+  UNIQUE (user_id, business_id)
+
+public.audit_logs
+  id            UUID PK
+  user_id       UUID FK → users       SET NULL, indexed
+  business_id   UUID FK → businesses  SET NULL, indexed
+  action        VARCHAR(120)          e.g. form.publish, auth.login
+  entity_type   VARCHAR(80)           table name
+  entity_id     UUID
+  old_values    JSONB
+  new_values    JSONB
+  ip_address    INET
+  user_agent    TEXT
+  created_at    TIMESTAMPTZ           append-only, indexed
+
+public.notifications
+  id            UUID PK
+  user_id       UUID FK → users       CASCADE, indexed
+  business_id   UUID FK → businesses  SET NULL
+  channel       ENUM                  in_app | email | sms | push
+  type          VARCHAR(100)          e.g. form.submitted
+  title         VARCHAR(255)
+  body          TEXT
+  action_url    TEXT
+  data          JSONB
+  is_read       BOOL                  indexed
+  read_at       TIMESTAMPTZ
+  sent_at       TIMESTAMPTZ
+  created_at    TIMESTAMPTZ
+
+
+────────────────────────────────────────
+PHASE 2 — Form Builder (public.*)
+────────────────────────────────────────
+
+public.form_definitions
+  id                      UUID PK
+  business_id             UUID FK → businesses  CASCADE, indexed
+  name                    VARCHAR(255)
+  slug                    VARCHAR(120)          unique per business
+  description             TEXT
+  status                  ENUM                  draft | published | archived | deprecated
+  current_version         INT                   bumped on each publish
+  submission_table_name   VARCHAR(63)           frm_<slug>, set on first publish, immutable
+  allow_anonymous         BOOL
+  allow_multiple_submissions BOOL
+  settings                JSONB
+  metadata                JSONB
+  created_by              UUID FK → users  SET NULL
+  created_at              TIMESTAMPTZ
+  updated_at              TIMESTAMPTZ
+  deleted_at              TIMESTAMPTZ      soft delete
+  UNIQUE (business_id, slug)
+
+public.form_fields
+  id                UUID PK
+  form_id           UUID FK → form_definitions  CASCADE, indexed
+  parent_field_id   UUID FK → form_fields       for nested fields
+  field_key         VARCHAR(100)    snake_case, becomes SQL column name, unique per form
+  label             VARCHAR(255)
+  field_type        ENUM            22 types — see list below
+  placeholder       TEXT
+  help_text         TEXT
+  default_value     JSONB
+  options           JSONB           for select / radio / checkbox / multiselect
+  is_required       BOOL
+  is_hidden         BOOL
+  is_readonly       BOOL
+  is_unique         BOOL
+  display_order     INT
+  column_span       SMALLINT        1–12 grid columns
+  conditional_logic JSONB           show/hide rules
+  settings          JSONB
+  created_at        TIMESTAMPTZ
+  updated_at        TIMESTAMPTZ
+  UNIQUE (form_id, field_key)
+
+  Field types (22):
+    text, textarea, number, decimal, email, phone, url,
+    date, time, datetime, select, multiselect, radio,
+    checkbox, file, image, signature, rating, slider,
+    location, section_header, divider
+
+  Note: section_header and divider are layout-only — they do NOT get a
+  typed column in the submission table.
+
+public.form_field_validations
+  id                UUID PK
+  field_id          UUID FK → form_fields  CASCADE, indexed
+  validation_type   VARCHAR(60)   regex | min | max | minLength | maxLength
+  validation_value  TEXT          the rule value (e.g. the regex pattern, the number)
+  error_message     TEXT          shown to the submitting user on failure
+  created_at        TIMESTAMPTZ
+
+public.form_versions
+  id              UUID PK
+  form_id         UUID FK → form_definitions  CASCADE, indexed
+  version_number  INT             unique per form
+  schema_snapshot JSONB           frozen copy of all fields + validations at publish time
+  changelog       TEXT
+  published_at    TIMESTAMPTZ
+  published_by    UUID FK → users  SET NULL
+  is_active       BOOL            only one version is active per form at a time
+  created_at      TIMESTAMPTZ
+  UNIQUE (form_id, version_number)
+
+public.form_access_rules
+  id                        UUID PK
+  form_id                   UUID FK → form_definitions  CASCADE, indexed
+  role_id                   UUID FK → business_roles    CASCADE, indexed
+  can_submit                BOOL    default true
+  can_view_own_submissions  BOOL    default true
+  can_view_all_submissions  BOOL    default false
+  can_edit_own_submissions  BOOL    default false
+  can_delete_own_submissions BOOL   default false
+  can_export                BOOL    default false
+  created_at                TIMESTAMPTZ
+  updated_at                TIMESTAMPTZ
+  UNIQUE (form_id, role_id)
+
+
+────────────────────────────────────────
+PHASE 2 — Per-Business Tables (biz_<hex>.*)
+────────────────────────────────────────
+Created automatically when a business is registered or a form is published.
+
+biz_<hex>.raw_submissions
+  id              UUID PK
+  form_id         UUID              not a FK — cross-schema reference
+  form_version    INT               which version snapshot was active at submit time
+  submitted_by    UUID
+  submission_data JSONB             full original payload (source of truth / audit)
+  ip_address      INET
+  user_agent      TEXT
+  status          ENUM              submitted | under_review | approved | rejected | archived
+  reviewed_by     UUID
+  reviewed_at     TIMESTAMPTZ
+  review_notes    TEXT
+  created_at      TIMESTAMPTZ
+  updated_at      TIMESTAMPTZ
+  INDEX (form_id, created_at DESC)
+  INDEX (submitted_by)
+  GIN INDEX on submission_data
+
+biz_<hex>.frm_<slug>   (one table per published form)
+  id                UUID PK
+  raw_submission_id UUID FK → raw_submissions  CASCADE
+  submitted_by      UUID
+  status            ENUM    mirrors raw_submissions.status
+  created_at        TIMESTAMPTZ
+  updated_at        TIMESTAMPTZ
+  <field_key>       TEXT | NUMERIC | DATE | TIMESTAMPTZ | JSONB
+                    (one typed column per data field, added additively on each publish)
+
+biz_<hex>.events
+  id          UUID PK
+  event_type  VARCHAR(100)    e.g. form.submitted
+  user_id     UUID
+  entity_type VARCHAR(80)
+  entity_id   UUID
+  metadata    JSONB
+  created_at  TIMESTAMPTZ
+  INDEX (event_type, created_at DESC)
+
+
+────────────────────────────────────────
+PHASE 3 — Dashboard Builder (public.*)
+────────────────────────────────────────
+
+public.dashboards
+  id              UUID PK
+  business_id     UUID FK → businesses      CASCADE, indexed
+  name            VARCHAR(255)
+  description     TEXT
+  target_role_id  UUID FK → business_roles  SET NULL; NULL = visible to all roles
+  layout          JSONB                     react-grid-layout config array
+  is_default      BOOL
+  is_active       BOOL
+  created_by      UUID FK → users  SET NULL
+  created_at      TIMESTAMPTZ
+  updated_at      TIMESTAMPTZ
+
+public.dashboard_widgets
+  id                  UUID PK
+  dashboard_id        UUID FK → dashboards  CASCADE, indexed
+  widget_type         ENUM    stat_card | bar_chart | line_chart | pie_chart | table |
+                              recent_submissions | form_shortcut | calendar | map | custom_html
+  title               VARCHAR(255)
+  data_source_type    VARCHAR(60)   form_submissions | business_events | null (layout widgets)
+  data_source_config  JSONB         query config (form_id, aggregate, group_by, columns, filters…)
+  chart_config        JSONB         visual config (colors, labels, axes…)
+  position            JSONB         {x, y, w, h} grid position
+  refresh_interval_s  INT           null = on page load only; min 10 seconds
+  created_at          TIMESTAMPTZ
+  updated_at          TIMESTAMPTZ
+
+
+════════════════════════════════════════════════════════════════
+ENDPOINTS  (38 total)
+════════════════════════════════════════════════════════════════
+
+All paths are prefixed with /api/v1
+Auth header required on all routes except /auth/login, /auth/refresh, /health
+Authorization: Bearer <access_token>
+
+
+────────────────────────────────────────
+AUTH
+────────────────────────────────────────
+POST   /auth/login                Body: {email, password}
+                                  Returns: {access_token, refresh_token, expires_in}
+
+POST   /auth/refresh              Body: {refresh_token}
+                                  Returns: new {access_token, refresh_token}
+                                  Note: rotates the refresh token on every call
+
+POST   /auth/logout               Body: {refresh_token}
+                                  Revokes the session
+
+GET    /auth/me                   Returns current user profile
+
+POST   /auth/change-password      Body: {current_password, new_password}
+                                  Revokes all active sessions
+
+
+────────────────────────────────────────
+USERS  (super admin only)
+────────────────────────────────────────
+POST   /users                     Body: {email, password, platform_role, first_name?, last_name?, phone?}
+GET    /users                     Query: limit, offset
+GET    /users/{user_id}
+PATCH  /users/{user_id}           Body: any subset of user fields
+DELETE /users/{user_id}           Soft delete (sets deleted_at)
+
+
+────────────────────────────────────────
+BUSINESSES
+────────────────────────────────────────
+POST   /businesses                Body: {name, description?, industry?, country?, timezone?}
+                                  Provisions biz_<hex> schema on creation
+GET    /businesses                Query: limit, offset
+                                  Super admin sees all; others see only assigned/member businesses
+GET    /businesses/{business_id}
+PATCH  /businesses/{business_id}  Body: any subset of business fields
+DELETE /businesses/{business_id}  Soft delete
+
+
+────────────────────────────────────────
+PLATFORM ASSIGNMENTS
+────────────────────────────────────────
+POST   /businesses/{business_id}/platform-users
+                                  Body: {user_id, can_manage_members?, can_manage_forms?,
+                                         can_manage_dashboards?, can_view_analytics?,
+                                         can_manage_workflows?, can_manage_settings?}
+
+GET    /businesses/{business_id}/platform-users
+                                  Query: limit, offset
+
+PATCH  /businesses/{business_id}/platform-users/{user_id}
+                                  Body: any capability flag subset
+
+DELETE /businesses/{business_id}/platform-users/{user_id}
+
+
+────────────────────────────────────────
+ROLES  (dynamic per business)
+────────────────────────────────────────
+POST   /businesses/{business_id}/roles
+                                  Body: {name, description?, color?, permissions?, is_default?}
+
+GET    /businesses/{business_id}/roles
+                                  Query: limit, offset
+
+GET    /businesses/{business_id}/roles/{role_id}
+
+PATCH  /businesses/{business_id}/roles/{role_id}
+                                  Body: any subset of role fields
+
+DELETE /businesses/{business_id}/roles/{role_id}
+
+
+────────────────────────────────────────
+MEMBERS
+────────────────────────────────────────
+POST   /businesses/{business_id}/members
+                                  Body: {role_id, email, password?, first_name?, last_name?}
+                                  Creates the user account if email is new
+
+GET    /businesses/{business_id}/members
+                                  Query: limit, offset
+
+GET    /businesses/{business_id}/members/{member_id}
+
+PATCH  /businesses/{business_id}/members/{member_id}
+                                  Body: {role_id?, custom_permissions?, is_active?}
+
+DELETE /businesses/{business_id}/members/{member_id}
+
+
+────────────────────────────────────────
+NOTIFICATIONS
+────────────────────────────────────────
+GET    /notifications             Query: limit, offset, unread_only
+                                  Returns notifications for the authenticated user
+
+POST   /notifications/{notification_id}/read
+                                  Marks one notification as read
+
+POST   /notifications/read-all   Marks all of the user's notifications as read
+
+
+────────────────────────────────────────
+AUDIT LOGS
+────────────────────────────────────────
+GET    /audit-logs                Global log (super admin only)
+                                  Query: limit, offset, user_id, action
+
+GET    /businesses/{business_id}/audit-logs
+                                  Business-scoped log
+                                  Query: limit, offset, action
+
+
+────────────────────────────────────────
+FORMS
+────────────────────────────────────────
+POST   /businesses/{business_id}/forms
+                                  Body: {name, description?, allow_anonymous?,
+                                         allow_multiple_submissions?}
+                                  Requires: can_manage_forms capability
+
+GET    /businesses/{business_id}/forms
+                                  Query: limit, offset, status
+                                  Managers see all statuses; members see published only
+
+GET    /businesses/{business_id}/forms/{form_id}
+
+PATCH  /businesses/{business_id}/forms/{form_id}
+                                  Body: {name?, description?, status?, settings?}
+
+DELETE /businesses/{business_id}/forms/{form_id}
+                                  Soft delete
+
+POST   /businesses/{business_id}/forms/{form_id}/publish
+                                  Body: {changelog?}
+                                  Freezes version snapshot + creates/extends frm_* typed table
+                                  Returns: FormVersion
+
+GET    /businesses/{business_id}/forms/{form_id}/versions
+                                  Returns: list of FormVersion (newest first)
+
+
+────────────────────────────────────────
+FORM FIELDS
+────────────────────────────────────────
+POST   /businesses/{business_id}/forms/{form_id}/fields
+                                  Body: {label, field_type, placeholder?, help_text?,
+                                         options?, is_required?, is_unique?,
+                                         display_order?, column_span?, conditional_logic?,
+                                         field_key?}
+                                  field_key auto-derived from label if omitted
+
+GET    /businesses/{business_id}/forms/{form_id}/fields
+                                  Query: limit, offset
+
+GET    /businesses/{business_id}/forms/{form_id}/fields/{field_id}
+
+PATCH  /businesses/{business_id}/forms/{form_id}/fields/{field_id}
+                                  Body: any subset of field fields
+
+DELETE /businesses/{business_id}/forms/{form_id}/fields/{field_id}
+                                  Blocked after form is published (data integrity)
+
+
+────────────────────────────────────────
+FIELD VALIDATIONS
+────────────────────────────────────────
+POST   /businesses/{business_id}/forms/{form_id}/fields/{field_id}/validations
+                                  Body: {validation_type, validation_value?, error_message}
+                                  validation_type: regex | min | max | minLength | maxLength
+
+GET    /businesses/{business_id}/forms/{form_id}/fields/{field_id}/validations
+
+DELETE /businesses/{business_id}/forms/{form_id}/fields/{field_id}/validations/{validation_id}
+
+
+────────────────────────────────────────
+FORM ACCESS RULES
+────────────────────────────────────────
+PUT    /businesses/{business_id}/forms/{form_id}/access-rules
+                                  Body: {role_id, can_submit?, can_view_own_submissions?,
+                                         can_view_all_submissions?, can_edit_own_submissions?,
+                                         can_delete_own_submissions?, can_export?}
+                                  Upsert — creates or replaces the rule for that role
+
+GET    /businesses/{business_id}/forms/{form_id}/access-rules
+                                  Returns all per-role rules for this form
+
+DELETE /businesses/{business_id}/forms/{form_id}/access-rules/{role_id}
+                                  Removes the rule (member loses all form access)
+
+
+────────────────────────────────────────
+SUBMISSIONS
+────────────────────────────────────────
+POST   /businesses/{business_id}/forms/{form_id}/submissions
+                                  Body: {data: {field_key: value, ...}}
+                                  Validates against the active version snapshot.
+                                  On success: dual-writes to raw_submissions + frm_<slug>,
+                                  fires events row, notifies form owner, writes audit log.
+                                  On failure: 422 with {field_key: error_message} details.
+                                  Requires: can_submit rule for the caller's role.
+
+GET    /businesses/{business_id}/forms/{form_id}/submissions
+                                  Query: limit, offset
+                                  can_view_all → all submissions
+                                  can_view_own → only own submissions
+
+GET    /businesses/{business_id}/forms/{form_id}/submissions/{submission_id}
+                                  can_view_all → any submission
+                                  can_view_own → only if submitted_by == me
+
+
+────────────────────────────────────────
+DASHBOARDS
+────────────────────────────────────────
+POST   /businesses/{business_id}/dashboards
+                                  Body: {name, description?, target_role_id?,
+                                         layout?, is_default?, is_active?}
+                                  Requires: can_manage_dashboards capability
+
+GET    /businesses/{business_id}/dashboards
+                                  Query: limit, offset
+                                  Managers → all dashboards
+                                  Members → dashboards where target_role_id = my role OR null
+
+GET    /businesses/{business_id}/dashboards/{dashboard_id}
+
+PATCH  /businesses/{business_id}/dashboards/{dashboard_id}
+                                  Body: {name?, description?, target_role_id?,
+                                         layout?, is_default?, is_active?}
+
+DELETE /businesses/{business_id}/dashboards/{dashboard_id}
+                                  Hard delete (cascades to widgets)
+
+
+────────────────────────────────────────
+DASHBOARD WIDGETS
+────────────────────────────────────────
+POST   /businesses/{business_id}/dashboards/{dashboard_id}/widgets
+                                  Body: {widget_type, title?, data_source_type?,
+                                         data_source_config?, chart_config?,
+                                         position?, refresh_interval_s?}
+                                  widget_type: stat_card | bar_chart | line_chart |
+                                               pie_chart | table | recent_submissions |
+                                               form_shortcut | calendar | map | custom_html
+                                  data_source_type: form_submissions | business_events | null
+
+GET    /businesses/{business_id}/dashboards/{dashboard_id}/widgets
+
+GET    /businesses/{business_id}/dashboards/{dashboard_id}/widgets/{widget_id}
+
+PATCH  /businesses/{business_id}/dashboards/{dashboard_id}/widgets/{widget_id}
+                                  Body: any subset of widget fields
+
+DELETE /businesses/{business_id}/dashboards/{dashboard_id}/widgets/{widget_id}
+
+GET    /businesses/{business_id}/dashboards/{dashboard_id}/widgets/{widget_id}/data
+                                  Executes the widget's live data query against biz_<hex> schema.
+                                  Returns serialized rows or a scalar value.
+
+  data_source_config keys for form_submissions:
+    form_id       UUID    required
+    aggregate     str     count | sum | avg | min | max  (default: count)
+    agg_column    str     required for sum/avg/min/max
+    group_by      str     day | week | month
+    date_field    str     column to bucket by (default: created_at)
+    group_column  str     column to group pie chart by (default: status)
+    filter        dict    {status, period, submitted_by}
+                            period: today | this_week | this_month |
+                                    last_30_days | last_90_days | last_year
+    columns       list    columns to SELECT (for table/recent_submissions widgets)
+    sort          str     created_at DESC | created_at ASC | updated_at DESC | ...
+    limit         int     row cap, max 500 (default: 100)
+
+  data_source_config keys for business_events:
+    event_type    str     filter by event_type (e.g. form.submitted)
+    group_by      str     day | week | month
+    date_field    str     default: created_at
+    limit         int     row cap, max 500
+
+
+────────────────────────────────────────
+HEALTH
+────────────────────────────────────────
+GET    /health               Liveness check — no auth required
+                             Returns: {status: "ok"}
+
+
+════════════════════════════════════════════════════════════════
+AUTHORIZATION QUICK REFERENCE
+════════════════════════════════════════════════════════════════
+
+Three tiers (resolved in order):
+
+  1. super_admin        platform_role = super_admin on users table
+                        → unrestricted access to everything
+
+  2. platform_user      has a row in platform_user_businesses for this business
+                        → access gated by capability flags on that row
+
+  3. business_member    has a row in business_members for this business
+                        → form-level access gated by form_access_rules for their role
+                        → dashboard visibility gated by target_role_id
+
+Capability flags (on platform_user_businesses):
+  can_manage_members    create/edit/delete roles and members
+  can_manage_forms      create/edit/publish forms and access rules
+  can_manage_dashboards create/edit/delete dashboards and widgets
+  can_manage_workflows  (reserved, not yet used)
+  can_view_analytics    view audit logs and analytics
+  can_manage_settings   (reserved, not yet used)
+
+Form access flags (on form_access_rules, per role):
+  can_submit                  POST /submissions
+  can_view_own_submissions    GET /submissions (filtered to own)
+  can_view_all_submissions    GET /submissions (all rows)
+  can_edit_own_submissions    (reserved)
+  can_delete_own_submissions  (reserved)
+  can_export                  (reserved)
+
+
+════════════════════════════════════════════════════════════════
+TOTALS
+════════════════════════════════════════════════════════════════
+  Public tables      : 16
+  Per-business tables: 3  (raw_submissions, frm_<slug>, events)
+  Endpoints          : 38
+  E2E tests          : 61 (all passing)
