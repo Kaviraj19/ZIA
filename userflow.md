@@ -1,330 +1,428 @@
 # ZIA Platform — User Flows
 
-Three-tier RBAC: **Super Admin** → **Platform User** → **Business Member**. Each role has a distinct experience through the frontend.
+Three-tier RBAC: **Super Admin** → **Platform User** → **Business Member**. Each role has a distinct experience through the frontend. All access control is enforced at the **backend query level** — the frontend reflects what the API returns.
+
+---
+
+## Role Overview
+
+```mermaid
+graph TD
+    SA[👑 Super Admin]
+    PU[🧑‍💼 Platform User]
+    BM[👤 Business Member]
+
+    SA -->|"assigns capabilities to"| PU
+    PU -->|"manages members in"| BIZ[🏢 Business]
+    BM -->|"belongs to"| BIZ
+    SA -->|"has full access to"| BIZ
+
+    style SA fill:#7c3aed,color:#fff
+    style PU fill:#2563eb,color:#fff
+    style BM fill:#059669,color:#fff
+    style BIZ fill:#f59e0b,color:#fff
+```
+
+---
+
+## Authentication Flow (All Roles)
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant FE as Frontend
+    participant API as Backend API
+
+    U->>FE: Enter email + password at /login
+    FE->>API: POST /auth/login
+    API-->>FE: { access_token, refresh_token }
+    FE->>FE: Store access_token in memory (Zustand)
+    FE->>FE: Store refresh_token in localStorage
+    FE->>API: GET /auth/me (with Bearer token)
+    API-->>FE: User profile + role
+    FE->>U: Redirect to /dashboard
+
+    Note over FE,API: On every API request
+    FE->>API: Request + Authorization: Bearer <access_token>
+    alt Token expired (401)
+        FE->>API: POST /auth/refresh (single-flight)
+        API-->>FE: New token pair
+        FE->>API: Retry original request
+    end
+    alt Refresh fails
+        FE->>U: Redirect to /login
+    end
+```
 
 ---
 
 ## 1. Super Admin Flow
 
-**Entry Point:** `/login` with `admin@zia.io` / `ChangeMe123!`
+> Full system access — manages users, businesses, assignments, and all workspace data.
 
-### Login → Home
-```
-/login (email + password) → /dashboard (home placeholder)
-```
-- Access token stored in memory, refresh token in localStorage
-- `/auth/me` returns `platform_role = "super_admin"`
-- Session survives page reload via refresh-token replay
+### Navigation
 
-### Sidebar Navigation
-Sidebar shows all sections:
-- **Home**
-- **My Businesses** (optional; super admins see all businesses here too)
-- **Admin Portal** ✓ (hidden for non-admins)
+```mermaid
+graph LR
+    LOGIN[/login] --> HOME[/dashboard]
+    HOME --> ADMIN[/admin]
+    HOME --> BIZ_LIST[/businesses]
 
-### Admin Portal → `/admin`
+    ADMIN --> USERS[/admin/users\nPlatform Users CRUD]
+    ADMIN --> BIZ_ADMIN[/admin/businesses\nBusinesses CRUD + Assignments]
+    ADMIN --> AUDIT_GLOBAL[/admin/audit\nGlobal Audit Log]
 
-#### **Platform Users** (`/admin/users`)
-- List all platform users (paginated search)
-- Create new platform user (email + password)
-- Edit: change capabilities (6 flags: can_create_business, can_assign_to_business, can_view_audit, can_view_all_businesses, can_manage_analytics, can_export)
-- Delete: revoke platform user account entirely
+    BIZ_LIST --> WORKSPACE[/businesses/:id]
+    WORKSPACE --> OVERVIEW[Overview\nStats + Details]
+    WORKSPACE --> FORMS[Forms\nAll drafts + published]
+    WORKSPACE --> DASH[Dashboards\nAll, unfiltered]
+    WORKSPACE --> ROLES[Roles\nFull CRUD]
+    WORKSPACE --> MEMBERS[Members\nFull CRUD]
+    WORKSPACE --> AUDIT_BIZ[Audit\nFull access]
 
-Data flow:
-```
-POST /users (email, password)
-GET /users?limit=20&offset=0&search=...
-PATCH /users/{id} (capabilities)
-DELETE /users/{id}
+    style LOGIN fill:#1e293b,color:#fff
+    style ADMIN fill:#7c3aed,color:#fff
+    style USERS fill:#7c3aed,color:#fff
+    style BIZ_ADMIN fill:#7c3aed,color:#fff
+    style AUDIT_GLOBAL fill:#7c3aed,color:#fff
 ```
 
-#### **Businesses** (`/admin/businesses`)
-- List all registered businesses (search + pagination)
-- Create new business (name)
-- Assign platform users to a business with capability flags (per-assignment)
-- Revoke assignments
-- View business details and current assignments
+### Admin Portal Actions
 
-Data flow:
-```
-POST /businesses (name)
-GET /businesses?limit=20&offset=0&search=...
-GET /businesses/{id} (with assignments)
-POST /businesses/{id}/members (platform_user_id, capabilities)
-DELETE /businesses/{id}/members/{user_id}
-```
+```mermaid
+flowchart TD
+    PORTAL[Admin Portal]
 
-#### **Global Audit Log** (`/admin/audit`)
-- All system events (platform-level: user created, business created, assignment made, etc.)
-- Color-coded by action type
-- Timestamp, actor, resource, action
-- No pagination limits for audit trails
+    PORTAL --> U[Platform Users]
+    U --> U1[List + Search + Paginate]
+    U --> U2[Create User\nemail + password]
+    U --> U3[Edit Capabilities\n6 flags]
+    U --> U4[Delete User]
 
-Data flow:
-```
-GET /audit?limit=100&offset=0
+    PORTAL --> B[Businesses]
+    B --> B1[List + Search + Paginate]
+    B --> B2[Register Business]
+    B --> B3[Assign Platform User\nwith capability flags]
+    B --> B4[Revoke Assignment]
+
+    PORTAL --> A[Global Audit Log]
+    A --> A1[All system events\ncolor-coded by action]
+
+    style PORTAL fill:#7c3aed,color:#fff
 ```
 
-### Business Workspace (as Super Admin)
-When a super admin enters a business workspace (`/businesses/[businessId]`):
-- Can see **all 6 tabs** (Overview, Forms, Dashboards, Roles, Members, Audit)
-- **Forms**: sees all forms (draft + published), can edit/manage/delete, can see all submissions
-- **Dashboards**: can view and edit all dashboards (no role filtering)
-- **Roles**: full CRUD (create, edit, delete roles)
-- **Members**: full CRUD (add, edit, remove members)
-- **Audit**: full business-scoped audit log
-- **Notifications**: can see all notifications (if they have the capability flag)
+### Workspace Access (Super Admin)
 
-Data flow:
-```
-GET /forms?businessId={id} (all, unfiltered)
-GET /dashboards?businessId={id} (all, unfiltered)
-CRUD /roles, /members (full access)
-GET /audit?businessId={id} (full access)
-```
+| Tab | Access Level |
+|---|---|
+| Overview | ✅ Full read |
+| Forms | ✅ All forms (draft + published), edit, delete, all submissions |
+| Dashboards | ✅ All dashboards, create / edit / delete |
+| Roles | ✅ Full CRUD |
+| Members | ✅ Full CRUD |
+| Audit | ✅ Full business-scoped log |
 
 ---
 
 ## 2. Platform User Flow
 
-**Entry Point:** `/login` with assigned email + password
+> Assigned to specific businesses with capability flags that control what they can do in each workspace.
 
-### Login → Home
+### Navigation
+
+```mermaid
+graph LR
+    LOGIN[/login] --> HOME[/dashboard]
+    HOME --> MY_BIZ[/businesses\nAssigned only]
+
+    MY_BIZ --> WORKSPACE[/businesses/:id]
+
+    WORKSPACE --> OV[Overview ✅]
+    WORKSPACE --> F{can_manage_forms?}
+    WORKSPACE --> D{can_manage_dashboards?}
+    WORKSPACE --> R{can_manage_roles?}
+    WORKSPACE --> M{can_manage_members?}
+    WORKSPACE --> AN{can_view_analytics?}
+
+    F -->|Yes| F_YES[Forms: Full CRUD\n+ All Submissions]
+    F -->|No| F_NO[403 Message]
+
+    D -->|Yes| D_YES[Dashboards: Create\nEdit + Delete]
+    D -->|No| D_NO[View Only or 403]
+
+    R -->|Yes| R_YES[Roles: Create\nEdit + Delete]
+    R -->|No| R_NO[View Only]
+
+    M -->|Yes| M_YES[Members: Add\nEdit + Remove]
+    M -->|No| M_NO[View Only]
+
+    AN -->|Yes| AN_YES[Audit Log: Full]
+    AN -->|No| AN_NO[403 Friendly\nMessage]
+
+    style LOGIN fill:#1e293b,color:#fff
+    style WORKSPACE fill:#2563eb,color:#fff
 ```
-/login (email + password) → /dashboard (home placeholder)
+
+### Capability Flag Matrix
+
+```mermaid
+block-beta
+    columns 3
+    block:flags["Assignment Capabilities"]:3
+        A["can_manage_forms"]
+        B["can_manage_roles"]
+        C["can_manage_members"]
+        D["can_view_analytics"]
+        E["can_view_all_submissions"]
+        F["can_export_data"]
+    end
 ```
-- Same token flow as super admin
-- `/auth/me` returns `platform_role = "platform_user"` + assigned capabilities
-- Session survives reload
 
-### Sidebar Navigation
-Sidebar shows:
-- **Home**
-- **My Businesses** ✓ (scoped: only businesses they are assigned to)
-- **Admin Portal** ✗ (hidden; they are not super_admin)
-
-### My Businesses → `/businesses`
-```
-GET /businesses (endpoint scopes to: businesses where platform_user has an assignment)
-```
-- See only **assigned businesses**
-- Click to enter workspace
-
-### Business Workspace (as Platform User)
-When entering `/businesses/[businessId]`:
-- Can see **all 6 tabs** (Overview, Forms, Dashboards, Roles, Members, Audit)
-- Their access in each tab depends on **assignment-level capabilities**:
-
-| Capability | Visible in | Can do |
-|---|---|---|
-| `can_manage_forms` | Forms tab | Create, edit, delete, publish forms; see all submissions |
-| `can_manage_roles` | Roles tab | Create, edit, delete roles |
-| `can_manage_members` | Members tab | Add, edit, remove members |
-| `can_view_analytics` | Audit tab | View business-scoped audit log |
-| `can_view_all_submissions` | Submissions | See all submissions (not just their own) |
-| `can_export_data` | Submissions | Export submission data to CSV/JSON |
-
-**Tab Access:**
-
-| Tab | What they see |
+| Capability | Unlocks |
 |---|---|
-| **Overview** | Business stats + details (always readable) |
-| **Forms** | All forms (if `can_manage_forms`); otherwise 403 message |
-| **Dashboards** | All dashboards (if `can_manage_dashboards`); edit/create requires capability |
-| **Roles** | All roles (if `can_manage_roles`); CRUD requires capability |
-| **Members** | All members (if `can_manage_members`); add/edit/remove requires capability |
-| **Audit** | Business audit log (if `can_view_analytics`); otherwise 403 with friendly message |
+| `can_manage_forms` | Create, edit, delete, publish forms; view all submissions |
+| `can_manage_roles` | Create, edit, delete roles |
+| `can_manage_members` | Add, edit, remove members |
+| `can_view_analytics` | Business-scoped audit log |
+| `can_view_all_submissions` | See submissions from all members |
+| `can_export_data` | Export submission data to CSV/JSON |
 
-Data flow:
-```
-GET /businesses/{id}/forms (if cap: can_manage_forms)
-GET /businesses/{id}/dashboards (if cap: can_manage_dashboards)
-GET /businesses/{id}/roles (if cap: can_manage_roles)
-GET /businesses/{id}/members (if cap: can_manage_members)
-GET /businesses/{id}/audit (if cap: can_view_analytics)
-```
+### Form Management Flow (if capable)
 
-### Form & Submission Management (if capable)
-If assigned `can_manage_forms`:
-- **Forms tab**: view draft/published, edit form structure (add/remove fields, reorder, change config)
-- **Publish**: create immutable version snapshot
-- **Submissions tab**: view all submissions (not role-filtered), export if they have `can_export_data`
+```mermaid
+flowchart LR
+    FT[Forms Tab] --> CREATE[Create Form]
+    FT --> EDIT[Edit Form\n3-pane editor]
 
-Data flow:
-```
-POST /forms/{id}/fields (add field)
-PATCH /forms/{id}/fields/{fieldId} (edit)
-DELETE /forms/{id}/fields/{fieldId} (remove)
-POST /forms/{id}/publish (create version)
-GET /submissions?formId={id} (all, unfiltered)
-POST /submissions/export?formId={id} (if cap: can_export_data)
-```
+    EDIT --> FIELDS[Add / Edit / Delete Fields\n22 types]
+    EDIT --> CONFIG[Configure Validation\n+ Access Rules]
+    EDIT --> PREVIEW[Live Preview]
 
-### Dashboard Management (if capable)
-If assigned `can_manage_dashboards`:
-- **Dashboards tab**: view all dashboards, create new, edit existing (no role filtering)
-- Add/edit/delete widgets, configure data sources, set refresh intervals
+    FIELDS --> PUBLISH{Publish?}
+    CONFIG --> PUBLISH
+    PUBLISH -->|Yes| SNAP[Immutable Version\nSnapshot created]
+    SNAP --> SUBS[View All Submissions\nUnfiltered]
 
-Data flow:
+    style FT fill:#2563eb,color:#fff
+    style SNAP fill:#059669,color:#fff
 ```
-POST /dashboards (create)
-PATCH /dashboards/{id} (edit)
-DELETE /dashboards/{id}
-POST /widgets (add to dashboard)
-PATCH /widgets/{id} (configure)
-DELETE /widgets/{id}
-```
-
-### Notifications
-Polls `/notifications` every 30s — shows notifications relevant to their assigned businesses (form submissions, member changes, etc.).
 
 ---
 
 ## 3. Business Member Flow
 
-**Entry Point:** `/login` with assigned email + password
+> Role-based access within their assigned business — can fill forms and view dashboards scoped to their role.
 
-### Login → Home
-```
-/login (email + password) → /dashboard (home placeholder)
-```
-- Same token flow as other roles
-- `/auth/me` returns `platform_role = "platform_user"` (members are platform_users under the hood) but they have **no platform-level capabilities**
-- Their access is entirely **role-based within their business**
+### Navigation
 
-### Sidebar Navigation
-Sidebar shows:
-- **Home**
-- **My Businesses** ✓ (scoped: only businesses where they are a member)
-- **Admin Portal** ✗ (hidden; not super_admin)
+```mermaid
+graph LR
+    LOGIN[/login] --> HOME[/dashboard]
+    HOME --> MY_BIZ[/businesses\nMember businesses only]
 
-### My Businesses → `/businesses`
-```
-GET /businesses (scoped to: businesses where they are a member with a role)
-```
-- See only **businesses they belong to**
-- Click to enter workspace
+    MY_BIZ --> WORKSPACE[/businesses/:id]
 
-### Business Workspace (as Business Member)
-When entering `/businesses/[businessId]`:
-- Can see **all 6 tabs** (Overview, Forms, Dashboards, Roles, Members, Audit)
-- Their access in **every tab** is **role-gated** by their assigned role's access rules:
+    WORKSPACE --> OV[Overview\n✅ Read-only]
+    WORKSPACE --> FORMS[Forms\n✅ Published + role-allowed only]
+    WORKSPACE --> DASH[Dashboards\n✅ Role-scoped only]
+    WORKSPACE --> ROLES[Roles\n👁️ View-only]
+    WORKSPACE --> MEMBERS[Members\n👁️ View-only]
+    WORKSPACE --> AUDIT[Audit\n🚫 403 Friendly msg]
 
-| Tab | What they see |
-|---|---|
-| **Overview** | Business stats + details (read-only) |
-| **Forms** | Only **published** forms where their role has an access rule with `can_submit`, `can_view_own`, or `can_view_all`. Shows **"Fill out"** and **"Submissions"** links, not **"Edit"** |
-| **Dashboards** | Only dashboards where `target_role_id = their role_id` OR `target_role_id IS NULL` (visible to all roles). Backend filters automatically. View-only (no Edit) |
-| **Roles** | Can view the roles list (read-only). Create/edit/delete returns 403 |
-| **Members** | Can view members list (read-only). Cannot add/edit/remove |
-| **Audit** | Returns 403 with friendly "You don't have access" message (requires `can_view_analytics` capability, which members don't have) |
+    FORMS --> FILL[Fill out\n/submit]
+    FORMS --> SUBS[My Submissions\n/submissions]
 
-Data flow:
-```
-GET /forms?businessId={id}&status=published (backend filters by role access)
-GET /dashboards?businessId={id} (backend filters by target_role_id)
-GET /roles?businessId={id} (read-only)
-GET /members?businessId={id} (read-only)
-GET /audit?businessId={id} → 403 (no capability)
+    style LOGIN fill:#1e293b,color:#fff
+    style WORKSPACE fill:#059669,color:#fff
+    style AUDIT fill:#dc2626,color:#fff
 ```
 
-### Filling a Form → `/businesses/[businessId]/forms/[formId]/submit`
-1. Form renders using the **active published version snapshot**
-2. Client-side validation runs: `lib/submission-validate.ts` (required fields, regex, min/max, length, email/url/number format)
-3. Backend checks:
-   - Is the form published?
-   - Does their role have `can_submit` on this form?
-4. On success: submission stored in `raw_submissions` + typed `frm_*` table + `events` logged
-5. Success screen with "Submit another response" button
+### Form Submission Flow
 
-Data flow:
-```
-GET /forms/{id}/active-version (get active snapshot)
-POST /submissions (data validated client-side)
-→ Backend re-validates with access rules
-→ 202 Success or 422 with field-level errors (mapped to inputs)
-```
+```mermaid
+sequenceDiagram
+    participant M as Member
+    participant FE as Frontend
+    participant API as Backend
 
-**Field-level 422 error handling:**
-If backend returns validation errors: `{error.details: {field_key: message}}`, the submit page maps each field error directly onto the input's `error` prop for display.
+    M->>FE: Open /forms/:id/submit
+    FE->>API: GET /forms/:id/active-version
+    API-->>FE: Active version snapshot (field definitions)
+    FE->>M: Render form fields
 
-### Viewing Submissions → `/businesses/[businessId]/forms/[formId]/submissions`
-Backend scopes visibility by their role's access rule:
-- **`can_view_own`**: see only submissions where `submitted_by = them`
-- **`can_view_all`**: see all submissions for that form
-- **Neither**: no submissions tab (or 403)
+    M->>FE: Fill in + Submit
 
-List shows:
-- First two data field columns (as preview)
-- **"You"** badge on their own rows
-- Click row → detail modal (label → value)
+    FE->>FE: Client-side validation\n(required, regex, min/max, email/url)
 
-Data flow:
-```
-GET /submissions?formId={id} (backend filters by can_view_own / can_view_all)
-```
+    alt Validation fails
+        FE->>M: Show field-level errors inline
+    end
 
-### Viewing Dashboards → `/businesses/[businessId]/dashboards/[dashboardId]`
-- Dashboard displays as configured (view-only)
-- Widgets auto-refresh per `refresh_interval_s`
-- **Edit** button is present but disabled/403 if they lack `can_manage_dashboards` (which members don't have)
-- In practice, they can only view their role-scoped dashboards
+    FE->>API: POST /submissions { data }
+    API->>API: Check role has can_submit\nRe-validate all fields
 
-Data flow:
-```
-GET /dashboards/{id} (if target_role_id matches their role)
-GET /widgets/{id}/data (auto-fetch on interval)
+    alt Success
+        API-->>FE: 202 Accepted
+        FE->>M: ✅ Success screen
+    end
+    alt Validation error
+        API-->>FE: 422 { details: {field_key: message} }
+        FE->>M: Map errors onto each input field
+    end
+    alt Unauthorized
+        API-->>FE: 403 Forbidden
+        FE->>M: "You don't have permission to submit this form"
+    end
 ```
 
-### Notifications
-Polls `/notifications` every 30s — shows **their own notifications** (e.g., form submission confirmations if an admin or automation sends them).
+### Submission Visibility Rules
+
+```mermaid
+flowchart TD
+    SUBS[View Submissions Tab]
+
+    SUBS --> CHECK{Role access rule}
+    CHECK -->|can_view_all| ALL[See all submissions\nfrom all members]
+    CHECK -->|can_view_own| OWN[See only own rows\n+ 'You' badge]
+    CHECK -->|neither| NONE[403 / hidden tab]
+
+    ALL --> MODAL[Click row → Detail modal\nlabel → value]
+    OWN --> MODAL
+
+    style SUBS fill:#059669,color:#fff
+    style NONE fill:#dc2626,color:#fff
+```
+
+### Dashboard Scoping
+
+```mermaid
+flowchart LR
+    DB_API[GET /dashboards] --> FILTER{Backend filter}
+
+    FILTER -->|target_role_id = member's role| SHOW[✅ Show dashboard]
+    FILTER -->|target_role_id IS NULL\nall roles| SHOW
+    FILTER -->|target_role_id = other role| HIDE[🚫 Not returned]
+
+    SHOW --> VIEW[View-only canvas\nAuto-refresh widgets]
+
+    style SHOW fill:#059669,color:#fff
+    style HIDE fill:#dc2626,color:#fff
+```
+
+### Workspace Access (Business Member)
+
+| Tab | Access | Notes |
+|---|---|---|
+| Overview | ✅ Read-only | Stats + business details |
+| Forms | ✅ Filtered | Published forms with role access rule only. **Fill out** + **Submissions** links (no Edit) |
+| Dashboards | ✅ Filtered | Only dashboards targeted to their role or all roles. View-only |
+| Roles | 👁️ Read-only | Can list; cannot create/edit/delete |
+| Members | 👁️ Read-only | Can list; cannot add/edit/remove |
+| Audit | 🚫 403 | Friendly amber "no access" message shown |
 
 ---
 
-## Key Differences at a Glance
+## Role Comparison at a Glance
+
+```mermaid
+graph TD
+    subgraph SA ["👑 Super Admin"]
+        SA1[All businesses visible]
+        SA2[Admin portal access]
+        SA3[Full CRUD everywhere]
+        SA4[All submissions + audit]
+    end
+
+    subgraph PU ["🧑‍💼 Platform User"]
+        PU1[Assigned businesses only]
+        PU2[No admin portal]
+        PU3[Capability-gated CRUD]
+        PU4[Submissions if capable]
+    end
+
+    subgraph BM ["👤 Business Member"]
+        BM1[Member businesses only]
+        BM2[No admin portal]
+        BM3[View-only on Roles/Members]
+        BM4[Role-scoped forms + dashboards]
+        BM5[Submit + view own submissions]
+    end
+
+    style SA fill:#7c3aed,color:#fff
+    style PU fill:#2563eb,color:#fff
+    style BM fill:#059669,color:#fff
+```
 
 | Feature | Super Admin | Platform User | Business Member |
 |---|---|---|---|
-| **Can see** | All businesses | Assigned businesses | Member businesses |
-| **Can manage forms** | If super_admin role | If `can_manage_forms` | No (view/submit only) |
-| **Can manage dashboards** | Yes | If `can_manage_dashboards` | No (view only) |
-| **Can manage members** | Yes | If `can_manage_members` | No (view only) |
-| **Can manage roles** | Yes | If `can_manage_roles` | No (view only) |
-| **Can manage audit** | Yes | If `can_view_analytics` | No (403) |
-| **Form submission access** | All submissions | All (if capable) | By role's access rules |
-| **Submission visibility** | All | All (if capable) | Own (if `can_view_own`) or all (if `can_view_all`) |
-| **Admin portal** | ✓ | ✗ | ✗ |
+| **Businesses visible** | All | Assigned only | Member businesses only |
+| **Admin portal** | ✅ | ✗ | ✗ |
+| **Manage forms** | ✅ | If `can_manage_forms` | ✗ |
+| **Manage dashboards** | ✅ | If `can_manage_dashboards` | ✗ (view only) |
+| **Manage members** | ✅ | If `can_manage_members` | ✗ (view only) |
+| **Manage roles** | ✅ | If `can_manage_roles` | ✗ (view only) |
+| **View audit log** | ✅ | If `can_view_analytics` | ✗ (403) |
+| **Submit forms** | ✅ | ✅ | If role has `can_submit` |
+| **View submissions** | All | All (if capable) | Own or all by role rule |
 
 ---
 
-## Session & Token Management (All Roles)
+## Session & Token Management
 
-1. **Login**: `POST /auth/login` → `{access_token, refresh_token}`
-2. **Token storage**:
-   - Access token: Zustand store (in-memory, cleared on logout)
-   - Refresh token: localStorage (persists across reloads)
-3. **Request flow**: Every request includes `Authorization: Bearer <access_token>`
-4. **Token refresh** (single-flight):
-   - On 401: `POST /auth/refresh` → new token pair
-   - Concurrent 401s share one round-trip via `refreshPromise` pattern
-   - If refresh fails: session cleared, redirect to `/login`
-5. **Cold load**: `app/providers.tsx` calls `GET /auth/me` once on mount
-   - If stored refresh token exists and expired: 401 → refresh → retry → hydrate user
-   - If no refresh token: guard redirects to `/login`
+```mermaid
+flowchart TD
+    L[Login\nPOST /auth/login] --> AT[Access Token\nin Zustand memory]
+    L --> RT[Refresh Token\nin localStorage]
+
+    AT -->|"Bearer header\non every request"| REQ[API Request]
+    REQ -->|200 OK| DATA[Response Data]
+    REQ -->|401 Expired| REFRESH[POST /auth/refresh\nsingle-flight]
+
+    REFRESH -->|Success| NEW[New token pair\nretry original request]
+    REFRESH -->|Fail| LOGOUT[Clear session\nRedirect /login]
+
+    RT -->|"Cold load\n(page reload)"| BOOT[GET /auth/me\n→ 401 → refresh → hydrate]
+    BOOT -->|No refresh token| GUARD[Route guard\nRedirect /login]
+
+    style L fill:#1e293b,color:#fff
+    style LOGOUT fill:#dc2626,color:#fff
+    style GUARD fill:#dc2626,color:#fff
+    style NEW fill:#059669,color:#fff
+```
 
 ---
 
-## Access Control Summary
+## Access Control Enforcement Layers
 
-| Layer | Enforced by | Examples |
-|---|---|---|
-| **Route guard** | Frontend (`app/(app)/layout.tsx`) | Redirect unauthenticated → `/login` |
-| **Admin section** | Frontend sidebar (hidden) + route guard | Super admin only |
-| **Business list** | Backend (scoped query) | Members see only their businesses |
-| **Form visibility** | Backend (published + access rules) | Members see only published forms with role access |
-| **Dashboard visibility** | Backend (target_role_id) | Members see only dashboards matching their role |
-| **Submission visibility** | Backend (can_view_own / can_view_all) | Members see own or all by rule |
-| **Audit access** | Backend 403 + Frontend (graceful message) | Members get amber "no access" warning |
-| **Capability checks** | Backend (on every mutation) | Members cannot POST to forms/dashboards/members |
+```mermaid
+flowchart TD
+    REQ[Incoming Request]
 
-All backend responses are scoped **at the query level**, not filtered client-side. If a member tries to access a business they don't belong to, the backend returns 403 before any data reaches the frontend.
+    REQ --> L1{Route Guard\nFrontend}
+    L1 -->|Not authenticated| LOGIN_REDIRECT[Redirect to /login]
+    L1 -->|Authenticated| L2{Admin Guard\nFrontend}
+
+    L2 -->|Not super_admin| HIDE_ADMIN[Admin section hidden]
+    L2 -->|super_admin| ADMIN_ROUTES[Admin routes unlocked]
+
+    L2 --> L3{Business Scope\nBackend query}
+    L3 -->|Member/assigned| SCOPED[Scoped result set]
+    L3 -->|Not member| 403A[403 Forbidden]
+
+    SCOPED --> L4{Capability Check\nBackend}
+    L4 -->|Has capability| ACTION[Action allowed]
+    L4 -->|Missing capability| 403B[403 + Friendly UI message]
+
+    ACTION --> L5{Role Access Rule\nBackend — members only}
+    L5 -->|Rule exists| DATA[Data returned]
+    L5 -->|No rule| 403C[403 / Empty result]
+
+    style LOGIN_REDIRECT fill:#dc2626,color:#fff
+    style 403A fill:#dc2626,color:#fff
+    style 403B fill:#dc2626,color:#fff
+    style 403C fill:#dc2626,color:#fff
+    style DATA fill:#059669,color:#fff
+    style ACTION fill:#059669,color:#fff
+```
+
+> All enforcement happens at the **backend query level**. The frontend hides buttons and links as a UX convenience, but every mutation and query is independently validated on the server. A member calling an API endpoint directly without the right role/capability/access-rule gets a 403 — no data leaks.
