@@ -58,40 +58,66 @@ export function Sidebar() {
       (t) => !isMember || t.memberVisible,
     );
 
+    const bizInitial = (currentBusiness?.name?.[0] ?? "B").toUpperCase();
+    const hasMultipleBiz = !isMember && !!bizData && bizData.items.length > 1;
+
     return (
       <aside className="hidden w-56 shrink-0 border-r border-slate-200 bg-white md:flex md:flex-col">
-        {/* Business header */}
-        <div className="border-b border-slate-100 px-4 py-4">
-          {!isMember && (
-            <Link
-              href="/businesses"
-              className="mb-2 flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600"
-            >
-              ← Businesses
-            </Link>
-          )}
-          <span className="block truncate text-base font-bold text-slate-900">
-            {currentBusiness?.name ?? "Workspace"}
-          </span>
-          {/* Business switcher — only for admins / platform users with multiple biz */}
-          {!isMember && bizData && bizData.items.length > 1 && (
-            <select
-              value={workspaceId}
-              onChange={(e) => router.push(`/businesses/${e.target.value}`)}
-              className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500"
-              aria-label="Switch business"
-            >
-              {bizData.items.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+
+        {/* Back link — non-members only */}
+        {!isMember && (
+          <Link
+            href="/businesses"
+            className="flex items-center gap-1.5 border-b border-slate-100 px-4 py-3 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
+            </svg>
+            All Businesses
+          </Link>
+        )}
+
+        {/* Business identity — switcher if multiple, static if single */}
+        <div className="px-3 py-3">
+          {hasMultipleBiz ? (
+            <div className="relative">
+              <select
+                value={workspaceId ?? ""}
+                onChange={(e) => router.push(`/businesses/${e.target.value}`)}
+                className="w-full cursor-pointer appearance-none rounded-lg bg-slate-50 py-2.5 pl-10 pr-8 text-sm font-semibold text-slate-800 ring-1 ring-slate-200 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-500"
+                aria-label="Switch business"
+              >
+                {bizData!.items.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+              {/* Avatar overlay */}
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-brand-600 text-[10px] font-bold text-white">
+                  {bizInitial}
+                </span>
+              </span>
+              {/* Chevron overlay */}
+              <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-2.5 py-2.5 ring-1 ring-slate-200">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand-600 text-[10px] font-bold text-white">
+                {bizInitial}
+              </span>
+              <span className="truncate text-sm font-semibold text-slate-800">
+                {currentBusiness?.name ?? "Workspace"}
+              </span>
+            </div>
           )}
         </div>
 
-        {/* Workspace tabs */}
-        <nav className="flex-1 space-y-1 px-2 py-3">
+        {/* Workspace nav */}
+        <nav className="flex-1 space-y-0.5 px-2 pb-4">
           {visibleTabs.map((tab) => {
             const href = tab.segment ? `${base}/${tab.segment}` : base;
             const active = tab.segment
