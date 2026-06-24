@@ -15,7 +15,7 @@ export function Pagination({ total, limit, offset, onChange }: PaginationProps) 
 
   return (
     <div className="flex items-center justify-between px-1 py-2">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-500 dark:text-slate-400">
         {from}–{to} of {total}
       </p>
       <div className="flex gap-2">

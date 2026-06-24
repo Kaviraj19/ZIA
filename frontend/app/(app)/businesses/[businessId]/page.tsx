@@ -28,6 +28,7 @@ export default function WorkspaceOverviewPage() {
 
   return (
     <div className="space-y-6">
+      {/* Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Members"
@@ -43,8 +44,9 @@ export default function WorkspaceOverviewPage() {
         <StatCard label="Timezone" value={b?.timezone ?? "—"} />
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">
+      {/* Business details */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           Business details
         </h2>
         <dl className="grid gap-4 sm:grid-cols-2">
@@ -70,13 +72,13 @@ function StatCard({
   href?: string;
 }) {
   const inner = (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
       <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
-      <div className="mt-1 text-2xl font-bold text-slate-900">{value}</div>
+      <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{value}</div>
     </div>
   );
   return href ? (
-    <Link href={href} className="block transition-shadow hover:shadow-md">
+    <Link href={href} className="block transition-shadow hover:shadow-md dark:hover:shadow-slate-900">
       {inner}
     </Link>
   ) : (
@@ -96,9 +98,7 @@ function Detail({
   return (
     <div>
       <dt className="text-xs uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd
-        className={`mt-0.5 text-sm font-medium text-slate-800 ${mono ? "font-mono" : ""}`}
-      >
+      <dd className={`mt-0.5 text-sm font-medium text-slate-800 dark:text-slate-100 ${mono ? "font-mono" : ""}`}>
         {value ?? "—"}
       </dd>
     </div>

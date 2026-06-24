@@ -81,7 +81,7 @@ export default function RolesPage() {
                     className="h-3 w-3 rounded-full"
                     style={{ background: r.color ?? "#94a3b8" }}
                   />
-                  <span className="font-medium text-slate-900">{r.name}</span>
+                  <span className="font-medium text-slate-900 dark:text-white">{r.name}</span>
                   <span className="text-xs text-slate-400">{r.slug}</span>
                 </div>
               </TD>
@@ -221,7 +221,7 @@ function RoleModal({
           onChange={(e) => setDescription(e.target.value)}
         />
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">Color</p>
+          <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">Color</p>
           <div className="flex gap-2">
             {COLORS.map((c) => (
               <button
@@ -229,7 +229,7 @@ function RoleModal({
                 type="button"
                 onClick={() => setColor(c)}
                 className={`h-7 w-7 rounded-full border-2 ${
-                  color === c ? "border-slate-800" : "border-transparent"
+                  color === c ? "border-slate-800 dark:border-white" : "border-transparent"
                 }`}
                 style={{ background: c }}
                 aria-label={`Color ${c}`}
@@ -244,7 +244,7 @@ function RoleModal({
             onChange={(e) => setIsDefault(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
           />
-          <span className="text-sm text-slate-700">
+          <span className="text-sm text-slate-700 dark:text-slate-300">
             Default role for new members
           </span>
         </label>

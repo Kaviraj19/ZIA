@@ -96,7 +96,7 @@ export default function MembersPage() {
       />
 
       {noRoles && !rolesQ.isLoading && (
-        <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
           Create at least one role before adding members.
         </div>
       )}
@@ -275,7 +275,7 @@ function AddMemberModal({
       }
     >
       <div className="space-y-3">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           A new user account is created for this member.
         </p>
         <Input
@@ -375,7 +375,7 @@ function EditMemberModal({
             onChange={(e) => setIsActive(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
           />
-          <span className="text-sm text-slate-700">Member active</span>
+          <span className="text-sm text-slate-700 dark:text-slate-300">Member active</span>
         </label>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
