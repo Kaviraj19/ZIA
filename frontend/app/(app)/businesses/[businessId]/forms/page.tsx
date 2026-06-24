@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import * as formsApi from "@/lib/api/forms";
 import { ApiError } from "@/lib/api/client";
 import type { FormStatus } from "@/lib/types";
@@ -41,7 +42,10 @@ export default function FormsPage() {
   const { businessId } = useParams<{ businessId: string }>();
   const router = useRouter();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<FormStatus | "all">("all");
+  const effectiveRole = useAuthStore((s) => s.effectiveRole);
+  const isMember = effectiveRole === "business_member";
+
+  const [tab, setTab] = useState<FormStatus | "all">(isMember ? "published" : "all");
   const [createOpen, setCreateOpen] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
@@ -58,25 +62,36 @@ export default function FormsPage() {
     <div>
       <PageHeader
         title="Forms"
-        subtitle="Build forms, publish versions, and collect validated submissions."
-        action={<Button onClick={() => setCreateOpen(true)}>New Form</Button>}
+        subtitle={
+          isMember
+            ? "Your assigned forms. Click a form to fill it out."
+            : "Build forms, publish versions, and collect validated submissions."
+        }
+        action={
+          !isMember ? (
+            <Button onClick={() => setCreateOpen(true)}>New Form</Button>
+          ) : undefined
+        }
       />
 
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-              tab === t.key
-                ? "border-brand-600 text-brand-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* Status tabs — hidden for members (they always see published only) */}
+      {!isMember && (
+        <div className="mb-4 flex gap-1 border-b border-slate-200">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+                tab === t.key
+                  ? "border-brand-600 text-brand-700"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <Table>
         <THead>
@@ -92,17 +107,34 @@ export default function FormsPage() {
           {isLoading && <EmptyRow colSpan={5} text="Loading…" />}
           {isError && <EmptyRow colSpan={5} text="Failed to load forms." />}
           {!isLoading && !isError && (data?.items.length ?? 0) === 0 && (
-            <EmptyRow colSpan={5} text="No forms here yet." />
+            <EmptyRow
+              colSpan={5}
+              text={isMember ? "No forms assigned to you yet." : "No forms here yet."}
+            />
           )}
           {data?.items.map((f) => (
             <TR key={f.id}>
               <TD className="font-medium text-slate-900">
-                <Link
-                  href={`/businesses/${businessId}/forms/${f.id}`}
-                  className="hover:text-brand-700 hover:underline"
-                >
-                  {f.name}
-                </Link>
+                {/* Members: name links directly to submit page for published forms */}
+                {isMember ? (
+                  f.status === "published" ? (
+                    <Link
+                      href={`/businesses/${businessId}/forms/${f.id}/submit`}
+                      className="hover:text-brand-700 hover:underline"
+                    >
+                      {f.name}
+                    </Link>
+                  ) : (
+                    <span className="text-slate-400">{f.name}</span>
+                  )
+                ) : (
+                  <Link
+                    href={`/businesses/${businessId}/forms/${f.id}`}
+                    className="hover:text-brand-700 hover:underline"
+                  >
+                    {f.name}
+                  </Link>
+                )}
                 {f.description && (
                   <div className="text-xs font-normal text-slate-400">
                     {f.description}
@@ -132,12 +164,15 @@ export default function FormsPage() {
                       </Link>
                     </>
                   )}
-                  <Link
-                    href={`/businesses/${businessId}/forms/${f.id}`}
-                    className="text-slate-600 hover:underline"
-                  >
-                    Edit
-                  </Link>
+                  {/* Edit link — managers only */}
+                  {!isMember && (
+                    <Link
+                      href={`/businesses/${businessId}/forms/${f.id}`}
+                      className="text-slate-600 hover:underline"
+                    >
+                      Edit
+                    </Link>
+                  )}
                 </div>
               </TD>
             </TR>

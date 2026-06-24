@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import * as businessesApi from "@/lib/api/businesses";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { FullPageSpinner } from "@/components/ui/spinner";
 
-export default function MyBusinessesPage() {
+export default function BusinessesPage() {
+  const effectiveRole = useAuthStore((s) => s.effectiveRole);
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ["my-businesses"],
     queryFn: () => businessesApi.listBusinesses({ limit: 100, offset: 0 }),
@@ -15,12 +18,15 @@ export default function MyBusinessesPage() {
 
   if (isLoading) return <FullPageSpinner />;
 
+  const title = effectiveRole === "super_admin" ? "Businesses" : "Assigned Businesses";
+  const subtitle =
+    effectiveRole === "super_admin"
+      ? "All registered businesses on the platform."
+      : "Businesses you are assigned to. Select one to enter its workspace.";
+
   return (
     <div>
-      <PageHeader
-        title="My Businesses"
-        subtitle="Workspaces you manage. Select one to manage its roles and members."
-      />
+      <PageHeader title={title} subtitle={subtitle} />
 
       {isError && (
         <p className="text-sm text-red-600">Failed to load businesses.</p>

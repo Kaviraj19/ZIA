@@ -8,6 +8,7 @@ import { NotificationBell } from "@/components/notification-bell";
 export function TopBar() {
   const { logout } = useAuth();
   const user = useAuthStore((s) => s.user);
+  const effectiveRole = useAuthStore((s) => s.effectiveRole);
 
   const displayName =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
@@ -15,13 +16,15 @@ export function TopBar() {
     "User";
 
   const roleLabel =
-    user?.platform_role === "super_admin" ? "Super Admin" : "Platform User";
+    effectiveRole === "super_admin"
+      ? "Super Admin"
+      : effectiveRole === "business_member"
+        ? "Member"
+        : "Platform User";
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <span className="text-lg font-bold text-slate-900">ZIA</span>
-
+      <div className="mx-auto flex max-w-6xl items-center justify-end px-4 py-3">
         <div className="flex items-center gap-4">
           <NotificationBell />
           <div className="text-right">

@@ -8,13 +8,17 @@ import { REFRESH_TOKEN_KEY } from "@/lib/config";
  * - accessToken lives in memory only (short-lived; never persisted).
  * - refreshToken is persisted to localStorage so sessions survive reloads.
  * - status drives the route guard: 'loading' until bootstrap resolves.
+ * - effectiveRole distinguishes platform_user (has assignments) from
+ *   business_member (end user with only a Member record, no assignments).
  */
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+export type EffectiveRole = "super_admin" | "platform_user" | "business_member";
 
 interface AuthState {
   user: User | null;
   accessToken: string | null;
   status: AuthStatus;
+  effectiveRole: EffectiveRole | null;
 
   // Read the persisted refresh token (client-side only).
   getRefreshToken: () => string | null;
@@ -29,6 +33,7 @@ interface AuthState {
   setUser: (user: User) => void;
   setAccessToken: (token: string) => void;
   setStatus: (status: AuthStatus) => void;
+  setEffectiveRole: (role: EffectiveRole) => void;
 
   // Wipe everything (logout / failed refresh).
   clearSession: () => void;
@@ -47,6 +52,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   accessToken: null,
   status: "loading",
+  effectiveRole: null,
 
   getRefreshToken: () => {
     if (typeof window === "undefined") return null;
@@ -65,9 +71,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   setUser: (user) => set({ user }),
   setAccessToken: (accessToken) => set({ accessToken }),
   setStatus: (status) => set({ status }),
+  setEffectiveRole: (effectiveRole) => set({ effectiveRole }),
 
   clearSession: () => {
     persistRefreshToken(null);
-    set({ user: null, accessToken: null, status: "unauthenticated" });
+    set({ user: null, accessToken: null, status: "unauthenticated", effectiveRole: null });
   },
 }));

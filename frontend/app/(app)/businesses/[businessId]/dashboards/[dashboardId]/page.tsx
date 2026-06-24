@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as dashboardsApi from "@/lib/api/dashboards";
 import * as widgetsApi from "@/lib/api/widgets";
 import type { Widget, WidgetType } from "@/lib/types";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -23,6 +24,8 @@ export default function DashboardCanvasPage() {
   }>();
   const router = useRouter();
   const qc = useQueryClient();
+  const effectiveRole = useAuthStore((s) => s.effectiveRole);
+  const isMember = effectiveRole === "business_member";
 
   const [editMode, setEditMode] = useState(false);
   const [creatingType, setCreatingType] = useState<WidgetType | null>(null);
@@ -110,28 +113,30 @@ export default function DashboardCanvasPage() {
         </Link>
         <h1 className="text-xl font-bold text-slate-900">{dash.name}</h1>
         {dash.is_default && <Badge tone="blue">Default</Badge>}
-        <div className="ml-auto flex gap-2">
-          {editMode && (
-            <>
-              <Button variant="secondary" onClick={() => setEditDashboard(true)}>
-                Settings
-              </Button>
-              <Button
-                variant="ghost"
-                className="text-red-600 hover:bg-red-50"
-                onClick={() => setDeleteDashboard(true)}
-              >
-                Delete
-              </Button>
-            </>
-          )}
-          <Button
-            variant={editMode ? "primary" : "secondary"}
-            onClick={() => setEditMode((e) => !e)}
-          >
-            {editMode ? "Done" : "Edit"}
-          </Button>
-        </div>
+        {!isMember && (
+          <div className="ml-auto flex gap-2">
+            {editMode && (
+              <>
+                <Button variant="secondary" onClick={() => setEditDashboard(true)}>
+                  Settings
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="text-red-600 hover:bg-red-50"
+                  onClick={() => setDeleteDashboard(true)}
+                >
+                  Delete
+                </Button>
+              </>
+            )}
+            <Button
+              variant={editMode ? "primary" : "secondary"}
+              onClick={() => setEditMode((e) => !e)}
+            >
+              {editMode ? "Done" : "Edit"}
+            </Button>
+          </div>
+        )}
       </div>
 
       {editMode && (
@@ -146,9 +151,11 @@ export default function DashboardCanvasPage() {
       {widgetsQ.isLoading && <p className="text-sm text-slate-400">Loading widgets…</p>}
       {!widgetsQ.isLoading && widgets.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-400">
-          {editMode
-            ? "Add widgets from the palette above."
-            : "This dashboard has no widgets yet. Click Edit to add some."}
+          {isMember
+            ? "This dashboard has no widgets yet."
+            : editMode
+              ? "Add widgets from the palette above."
+              : "This dashboard has no widgets yet. Click Edit to add some."}
         </div>
       )}
 
