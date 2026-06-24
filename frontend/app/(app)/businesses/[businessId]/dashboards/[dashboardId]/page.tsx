@@ -107,11 +107,11 @@ export default function DashboardCanvasPage() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Link
           href={`/businesses/${businessId}/dashboards`}
-          className="text-sm text-slate-500 hover:text-slate-800"
+          className="text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
         >
           ← Dashboards
         </Link>
-        <h1 className="text-xl font-bold text-slate-900">{dash.name}</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">{dash.name}</h1>
         {dash.is_default && <Badge tone="blue">Default</Badge>}
         {!isMember && (
           <div className="ml-auto flex gap-2">
@@ -140,8 +140,8 @@ export default function DashboardCanvasPage() {
       </div>
 
       {editMode && (
-        <div className="mb-5 rounded-xl border border-slate-200 bg-white p-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="mb-5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Add widget
           </p>
           <WidgetPalette onAdd={(t) => setCreatingType(t)} />
@@ -150,7 +150,7 @@ export default function DashboardCanvasPage() {
 
       {widgetsQ.isLoading && <p className="text-sm text-slate-400">Loading widgets…</p>}
       {!widgetsQ.isLoading && widgets.length === 0 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-400 dark:border-slate-700 dark:bg-slate-800">
           {isMember
             ? "This dashboard has no widgets yet."
             : editMode

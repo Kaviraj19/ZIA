@@ -30,7 +30,6 @@ export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
   const effectiveRole = useAuthStore((s) => s.effectiveRole);
 
-  // Fetch businesses for redirect logic (platform_user → /businesses, member → /businesses/:id/forms)
   const bizQ = useQuery({
     queryKey: ["my-businesses"],
     queryFn: () => businessesApi.listBusinesses({ limit: 100, offset: 0 }),
@@ -46,10 +45,7 @@ export default function DashboardPage() {
     }
   }, [effectiveRole, bizQ.data, router]);
 
-  // Wait for effectiveRole to be determined after bootstrap
   if (effectiveRole === null) return <FullPageSpinner />;
-
-  // Non-super-admins are being redirected — show spinner while route changes
   if (effectiveRole !== "super_admin") return <FullPageSpinner />;
 
   return <SuperAdminDashboard userName={user?.first_name ?? null} />;
@@ -79,10 +75,10 @@ function SuperAdminDashboard({ userName }: { userName: string | null }) {
     <div className="space-y-8">
       {/* Welcome */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
           Welcome back{userName ? `, ${userName}` : ""}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Platform overview — all businesses and recent activity.
         </p>
       </div>
@@ -97,12 +93,12 @@ function SuperAdminDashboard({ userName }: { userName: string | null }) {
 
       {/* Businesses grid */}
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           Businesses
         </h2>
         {bizQ.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {!bizQ.isLoading && businesses.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400 dark:border-slate-700 dark:bg-slate-800">
             No businesses registered yet.{" "}
             <Link href="/admin/businesses" className="text-brand-600 hover:underline">
               Register one
@@ -114,17 +110,17 @@ function SuperAdminDashboard({ userName }: { userName: string | null }) {
             <Link
               key={b.id}
               href={`/businesses/${b.id}`}
-              className="rounded-xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md"
+              className="rounded-xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:hover:shadow-slate-900"
             >
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold text-slate-900">{b.name}</h3>
+                <h3 className="font-semibold text-slate-900 dark:text-white">{b.name}</h3>
                 <Badge tone={b.is_active ? "green" : "red"}>
                   {b.is_active ? "Active" : "Inactive"}
                 </Badge>
               </div>
               <p className="mt-1 font-mono text-xs text-slate-400">{b.business_code}</p>
               {b.industry && (
-                <p className="mt-2 text-sm text-slate-500">{b.industry}</p>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{b.industry}</p>
               )}
             </Link>
           ))}
@@ -134,7 +130,7 @@ function SuperAdminDashboard({ userName }: { userName: string | null }) {
       {/* Recent audit events */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Recent Events
           </h2>
           <Link
@@ -144,20 +140,20 @@ function SuperAdminDashboard({ userName }: { userName: string | null }) {
             View all →
           </Link>
         </div>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           {auditQ.isLoading && (
             <p className="px-5 py-4 text-sm text-slate-400">Loading…</p>
           )}
           {!auditQ.isLoading && (auditQ.data?.items.length ?? 0) === 0 && (
             <p className="px-5 py-4 text-sm text-slate-400">No events yet.</p>
           )}
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
             {auditQ.data?.items.map((a) => (
               <li key={a.id} className="flex items-center gap-4 px-5 py-3">
                 <Badge tone={actionTone(a.action)} className="shrink-0 capitalize">
                   {a.action}
                 </Badge>
-                <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+                <span className="min-w-0 flex-1 truncate text-sm text-slate-700 dark:text-slate-300">
                   {a.entity_type ?? "system"}
                   {a.entity_id ? (
                     <span className="ml-1 font-mono text-xs text-slate-400">
@@ -187,9 +183,9 @@ function StatCard({
   loading: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
       <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
-      <div className="mt-1 text-2xl font-bold text-slate-900">
+      <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
         {loading ? "—" : value}
       </div>
     </div>

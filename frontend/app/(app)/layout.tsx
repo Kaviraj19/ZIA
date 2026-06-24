@@ -7,10 +7,6 @@ import { FullPageSpinner } from "@/components/ui/spinner";
 import { TopBar } from "@/components/top-bar";
 import { Sidebar } from "@/components/sidebar";
 
-/**
- * Route guard for all authenticated pages. While bootstrap is resolving we
- * show a spinner; unauthenticated users are bounced to /login.
- */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const status = useAuthStore((s) => s.status);
@@ -22,7 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (status !== "authenticated") return <FullPageSpinner />;
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen bg-[--background]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />

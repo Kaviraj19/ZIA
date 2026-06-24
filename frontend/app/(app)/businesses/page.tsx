@@ -29,11 +29,11 @@ export default function BusinessesPage() {
       <PageHeader title={title} subtitle={subtitle} />
 
       {isError && (
-        <p className="text-sm text-red-600">Failed to load businesses.</p>
+        <p className="text-sm text-red-600 dark:text-red-400">Failed to load businesses.</p>
       )}
 
       {!isError && (data?.items.length ?? 0) === 0 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
           You are not assigned to any businesses yet.
         </div>
       )}
@@ -43,10 +43,10 @@ export default function BusinessesPage() {
           <Link
             key={b.id}
             href={`/businesses/${b.id}`}
-            className="rounded-xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md"
+            className="rounded-xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:hover:shadow-slate-900"
           >
             <div className="flex items-start justify-between">
-              <h3 className="font-semibold text-slate-900">{b.name}</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-white">{b.name}</h3>
               <Badge tone={b.is_active ? "green" : "red"}>
                 {b.is_active ? "Active" : "Inactive"}
               </Badge>
@@ -55,7 +55,7 @@ export default function BusinessesPage() {
               {b.business_code}
             </p>
             {b.industry && (
-              <p className="mt-3 text-sm text-slate-500">{b.industry}</p>
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{b.industry}</p>
             )}
           </Link>
         ))}
