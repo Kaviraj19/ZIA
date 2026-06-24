@@ -30,6 +30,7 @@ export const FIELD_TYPES: FieldTypeMeta[] = [
   { type: "multiselect", label: "Multi-select", group: "Choice", hasOptions: true, isLayout: false, icon: "▾▾" },
   { type: "radio", label: "Radio", group: "Choice", hasOptions: true, isLayout: false, icon: "◉" },
   { type: "checkbox", label: "Checkboxes", group: "Choice", hasOptions: true, isLayout: false, icon: "☑" },
+  { type: "lookup", label: "Lookup", group: "Choice", hasOptions: false, isLayout: false, icon: "⛓" },
   // Media
   { type: "file", label: "File upload", group: "Media", hasOptions: false, isLayout: false, icon: "📎" },
   { type: "image", label: "Image", group: "Media", hasOptions: false, isLayout: false, icon: "🖼" },

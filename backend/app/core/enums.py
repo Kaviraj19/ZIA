@@ -57,6 +57,7 @@ class FieldType(str, enum.Enum):
     rating = "rating"
     slider = "slider"
     location = "location"
+    lookup = "lookup"
     section_header = "section_header"
     divider = "divider"
 

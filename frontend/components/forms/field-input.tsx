@@ -1,6 +1,8 @@
 "use client";
 
-import type { FormField } from "@/lib/types";
+import { useQuery } from "@tanstack/react-query";
+import type { FormField, LookupSettings } from "@/lib/types";
+import * as formsApi from "@/lib/api/forms";
 
 interface FieldInputProps {
   field: FormField;
@@ -8,6 +10,8 @@ interface FieldInputProps {
   onChange: (value: unknown) => void;
   disabled?: boolean;
   error?: string;
+  /** Required for lookup fields — used to fetch source-form values. */
+  businessId?: string;
 }
 
 const inputCls =
@@ -18,7 +22,14 @@ const inputCls =
  * divider) render structural elements instead of inputs. Used by the form
  * preview (disabled) and the submission renderer (interactive).
  */
-export function FieldInput({ field, value, onChange, disabled, error }: FieldInputProps) {
+export function FieldInput({
+  field,
+  value,
+  onChange,
+  disabled,
+  error,
+  businessId,
+}: FieldInputProps) {
   const t = field.field_type;
 
   // ── Layout-only fields ──────────────────────────────────────────────────────
@@ -185,6 +196,16 @@ export function FieldInput({ field, value, onChange, disabled, error }: FieldInp
             onChange={(e) => onChange(e.target.value)}
           />
         );
+      case "lookup":
+        return (
+          <LookupSelect
+            field={field}
+            value={str}
+            onChange={onChange}
+            disabled={disabled}
+            businessId={businessId}
+          />
+        );
       default:
         return (
           <input className={inputCls} value={str} placeholder={field.placeholder ?? ""}
@@ -203,5 +224,63 @@ export function FieldInput({ field, value, onChange, disabled, error }: FieldInp
       {field.help_text && <p className="mt-1 text-xs text-slate-500">{field.help_text}</p>}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * Lookup control: a dropdown populated from a source form's submitted values.
+ * In preview (no businessId / disabled) it renders the current value statically,
+ * since there's no business context to query against.
+ */
+function LookupSelect({
+  field,
+  value,
+  onChange,
+  disabled,
+  businessId,
+}: {
+  field: FormField;
+  value: string;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+  businessId?: string;
+}) {
+  const lookup = (field.settings?.lookup ?? {}) as Partial<LookupSettings>;
+  const configured = !!lookup.source_form_id && !!lookup.display_field_key;
+  const ready = configured && !!businessId && !disabled;
+
+  const valuesQ = useQuery({
+    queryKey: ["lookup-values", businessId, lookup.source_form_id, lookup.display_field_key],
+    queryFn: () =>
+      formsApi.listLookupValues(
+        businessId as string,
+        lookup.source_form_id as string,
+        lookup.display_field_key as string,
+      ),
+    enabled: ready,
+  });
+
+  if (!configured) {
+    return <p className="text-xs text-slate-400">Lookup source not configured yet.</p>;
+  }
+
+  const fetched = valuesQ.data ?? [];
+  // Keep the current value selectable even if it's no longer in the source list.
+  const options = value && !fetched.includes(value) ? [value, ...fetched] : fetched;
+
+  return (
+    <select
+      className={inputCls}
+      value={value}
+      disabled={disabled || valuesQ.isLoading}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{valuesQ.isLoading ? "Loading…" : "Select…"}</option>
+      {options.map((v) => (
+        <option key={v} value={v}>
+          {v}
+        </option>
+      ))}
+    </select>
   );
 }

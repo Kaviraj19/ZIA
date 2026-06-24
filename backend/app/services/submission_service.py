@@ -250,6 +250,53 @@ async def get_submission(
     return _row_to_dict(row)
 
 
+async def list_lookup_values(
+    db: AsyncSession,
+    *,
+    business: Business,
+    form: FormDefinition,
+    field_key: str,
+    search: str | None,
+    limit: int,
+) -> list[str]:
+    """Distinct non-null values of one data column in a source form's typed table.
+
+    Used to populate a lookup field's dropdown: a field on form A references a
+    column on (published) form B, and the form-filler picks from B's submitted
+    values. The column must be a real data field of the active version snapshot,
+    which guards against reading arbitrary columns.
+    """
+    if form.submission_table_name is None:
+        raise ValidationError("Source form is not published")
+
+    version = await publish_service.get_active_version(db, form_id=form.id)
+    allowed = {
+        f["column_name"]
+        for f in (version.schema_snapshot.get("fields", []) if version else [])
+        if f.get("is_data_field")
+    }
+    if field_key not in allowed:
+        raise ValidationError(f"'{field_key}' is not a data field on the source form")
+
+    schema = business.schema_name
+    table = form.submission_table_name
+    if not is_valid_identifier(table) or not is_valid_identifier(field_key):  # defensive
+        raise ValidationError("Invalid identifier")
+
+    sql = (
+        f"SELECT DISTINCT {field_key} AS v FROM {schema}.{table} "
+        f"WHERE {field_key} IS NOT NULL"
+    )
+    params: dict[str, Any] = {"limit": limit}
+    if search:
+        sql += f" AND {field_key}::text ILIKE :search"
+        params["search"] = f"%{search}%"
+    sql += " ORDER BY v LIMIT :limit"
+
+    rows = (await db.execute(text(sql), params)).all()
+    return [str(r.v) for r in rows]
+
+
 def _row_to_dict(row: Any) -> dict:
     return {
         "id": row.id,

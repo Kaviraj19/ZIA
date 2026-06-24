@@ -5,12 +5,17 @@ import uuid
 from fastapi import APIRouter, Query, Request, status
 
 from app.api.deps import CurrentUser, DbSession
-from app.core.access import assert_can_view_business, assert_capability, has_capability
+from app.core.access import (
+    assert_can_view_business,
+    assert_capability,
+    get_active_business,
+    has_capability,
+)
 from app.core.enums import Capability, FormStatus
 from app.schemas.common import Page
 from app.schemas.form import FormCreate, FormOut, FormUpdate
 from app.schemas.form_version import PublishRequest, VersionOut
-from app.services import form_service, publish_service
+from app.services import form_service, publish_service, submission_service
 
 router = APIRouter(prefix="/businesses/{business_id}/forms", tags=["forms"])
 
@@ -61,6 +66,25 @@ async def get_form(
     await assert_can_view_business(db, actor, business_id)
     form = await form_service.get_form(db, business_id=business_id, form_id=form_id)
     return FormOut.model_validate(form)
+
+
+@router.get("/{form_id}/lookup-values", response_model=list[str])
+async def list_lookup_values(
+    business_id: uuid.UUID,
+    form_id: uuid.UUID,
+    db: DbSession,
+    actor: CurrentUser,
+    field_key: str = Query(..., min_length=1, max_length=100),
+    search: str | None = Query(default=None, max_length=200),
+    limit: int = Query(50, ge=1, le=200),
+) -> list[str]:
+    """Distinct values of one column on a (published) source form, for lookup fields."""
+    await assert_can_view_business(db, actor, business_id)
+    business = await get_active_business(db, business_id)
+    form = await form_service.get_form(db, business_id=business_id, form_id=form_id)
+    return await submission_service.list_lookup_values(
+        db, business=business, form=form, field_key=field_key, search=search, limit=limit
+    )
 
 
 @router.patch("/{form_id}", response_model=FormOut)

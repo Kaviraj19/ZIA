@@ -278,6 +278,7 @@ export default function FormEditorPage() {
             <FieldConfigPanel
               key={selected.id}
               field={selected}
+              businessId={businessId}
               published={everPublished}
               saving={updateMut.isPending}
               onSave={(fieldId, body) => updateMut.mutate({ fieldId, body })}
@@ -296,7 +297,12 @@ export default function FormEditorPage() {
 
       {/* Modals */}
       {preview && (
-        <FormPreview name={form.name} fields={fields} onClose={() => setPreview(false)} />
+        <FormPreview
+          name={form.name}
+          fields={fields}
+          businessId={businessId}
+          onClose={() => setPreview(false)}
+        />
       )}
       {showAccess && (
         <AccessRulesPanel

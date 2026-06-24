@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type {
   FieldDetail,
   FieldOption,
   FieldUpdate,
+  LookupSettings,
   ValidationCreate,
 } from "@/lib/types";
 import { FIELD_TYPE_MAP, VALIDATION_TYPES } from "@/lib/field-types";
+import * as formsApi from "@/lib/api/forms";
+import * as fieldsApi from "@/lib/api/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -15,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 
 interface Props {
   field: FieldDetail;
+  businessId: string;
   published: boolean;
   saving: boolean;
   onSave: (fieldId: string, body: FieldUpdate) => void;
@@ -22,8 +27,17 @@ interface Props {
   onDeleteValidation: (fieldId: string, validationId: string) => void;
 }
 
+function readLookup(settings: Record<string, unknown>): LookupSettings {
+  const l = (settings?.lookup ?? {}) as Partial<LookupSettings>;
+  return {
+    source_form_id: l.source_form_id ?? "",
+    display_field_key: l.display_field_key ?? "",
+  };
+}
+
 export function FieldConfigPanel({
   field,
+  businessId,
   published,
   saving,
   onSave,
@@ -31,6 +45,7 @@ export function FieldConfigPanel({
   onDeleteValidation,
 }: Props) {
   const meta = FIELD_TYPE_MAP[field.field_type];
+  const isLookup = field.field_type === "lookup";
   const [label, setLabel] = useState(field.label);
   const [placeholder, setPlaceholder] = useState(field.placeholder ?? "");
   const [helpText, setHelpText] = useState(field.help_text ?? "");
@@ -38,6 +53,7 @@ export function FieldConfigPanel({
   const [unique, setUnique] = useState(field.is_unique);
   const [columnSpan, setColumnSpan] = useState(field.column_span);
   const [options, setOptions] = useState<FieldOption[]>(field.options ?? []);
+  const [lookup, setLookup] = useState<LookupSettings>(() => readLookup(field.settings));
 
   function save() {
     const body: FieldUpdate = {
@@ -49,8 +65,12 @@ export function FieldConfigPanel({
       column_span: columnSpan,
     };
     if (meta.hasOptions) body.options = options;
+    if (isLookup) body.settings = { ...field.settings, lookup };
     onSave(field.id, body);
   }
+
+  const lookupIncomplete =
+    isLookup && (!lookup.source_form_id || !lookup.display_field_key);
 
   return (
     <div className="space-y-4">
@@ -124,12 +144,26 @@ export function FieldConfigPanel({
           {meta.hasOptions && (
             <OptionsEditor options={options} onChange={setOptions} />
           )}
+
+          {isLookup && (
+            <LookupConfig
+              businessId={businessId}
+              currentFormId={field.form_id}
+              value={lookup}
+              onChange={setLookup}
+            />
+          )}
         </>
       ) : (
         <Input label="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
       )}
 
-      <Button onClick={save} loading={saving} className="w-full">
+      <Button
+        onClick={save}
+        loading={saving}
+        disabled={lookupIncomplete}
+        className="w-full"
+      >
         Save field
       </Button>
 
@@ -140,6 +174,84 @@ export function FieldConfigPanel({
           onDelete={onDeleteValidation}
         />
       )}
+    </div>
+  );
+}
+
+function LookupConfig({
+  businessId,
+  currentFormId,
+  value,
+  onChange,
+}: {
+  businessId: string;
+  currentFormId: string;
+  value: LookupSettings;
+  onChange: (next: LookupSettings) => void;
+}) {
+  // Only published forms have a queryable submission table to source values from.
+  const formsQ = useQuery({
+    queryKey: ["forms", businessId, "published"],
+    queryFn: () =>
+      formsApi.listForms(businessId, { limit: 100, offset: 0, status: "published" }),
+  });
+  const sourceForms = (formsQ.data?.items ?? []).filter((f) => f.id !== currentFormId);
+
+  // Data fields of the selected source form become the displayable columns.
+  const sourceFieldsQ = useQuery({
+    queryKey: ["fields", businessId, value.source_form_id],
+    queryFn: () => fieldsApi.listFields(businessId, value.source_form_id),
+    enabled: !!value.source_form_id,
+  });
+  const dataFields = (sourceFieldsQ.data?.items ?? []).filter(
+    (f) => !FIELD_TYPE_MAP[f.field_type].isLayout,
+  );
+
+  return (
+    <div className="space-y-2 rounded-lg border border-brand-200 bg-brand-50 p-2.5 dark:border-brand-500/30 dark:bg-brand-500/10">
+      <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-400">
+        Lookup source
+      </p>
+
+      <Select
+        label="Source form"
+        value={value.source_form_id}
+        onChange={(e) =>
+          onChange({ source_form_id: e.target.value, display_field_key: "" })
+        }
+        options={[
+          { value: "", label: formsQ.isLoading ? "Loading…" : "Select a form…" },
+          ...sourceForms.map((f) => ({ value: f.id, label: f.name })),
+        ]}
+      />
+
+      {value.source_form_id && (
+        <Select
+          label="Display field"
+          value={value.display_field_key}
+          onChange={(e) =>
+            onChange({ ...value, display_field_key: e.target.value })
+          }
+          options={[
+            {
+              value: "",
+              label: sourceFieldsQ.isLoading ? "Loading…" : "Select a field…",
+            },
+            ...dataFields.map((f) => ({ value: f.field_key, label: f.label })),
+          ]}
+        />
+      )}
+
+      {value.source_form_id && !sourceFieldsQ.isLoading && dataFields.length === 0 && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          That form has no usable fields.
+        </p>
+      )}
+
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        Form-fillers pick from the values already submitted to the source form&apos;s
+        chosen column.
+      </p>
     </div>
   );
 }

@@ -136,8 +136,15 @@ export type FieldType =
   | "rating"
   | "slider"
   | "location"
+  | "lookup"
   | "section_header"
   | "divider";
+
+/** Config stored in a lookup field's `settings.lookup`. */
+export interface LookupSettings {
+  source_form_id: string;
+  display_field_key: string;
+}
 
 export interface FieldOption {
   label: string;
@@ -238,6 +245,7 @@ export interface FieldUpdate {
   is_unique?: boolean;
   display_order?: number;
   column_span?: number;
+  settings?: Record<string, unknown> | null;
 }
 
 export interface FormVersion {

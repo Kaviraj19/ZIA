@@ -152,6 +152,7 @@ export default function SubmitFormPage() {
             >
               <FieldInput
                 field={f}
+                businessId={businessId}
                 value={values[f.field_key]}
                 onChange={(v) => {
                   setValues((p) => ({ ...p, [f.field_key]: v }));

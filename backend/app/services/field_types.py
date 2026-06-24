@@ -40,6 +40,8 @@ _SQL_TYPE: dict[FieldType, str] = {
     FieldType.image: "TEXT",
     FieldType.select: "TEXT",
     FieldType.radio: "TEXT",
+    # Lookup stores the chosen display value (sourced from another form) as text.
+    FieldType.lookup: "TEXT",
     FieldType.number: "NUMERIC",
     FieldType.decimal: "NUMERIC",
     FieldType.rating: "INTEGER",

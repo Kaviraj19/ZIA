@@ -9,10 +9,12 @@ import type { FieldDetail } from "@/lib/types";
 export function FormPreview({
   name,
   fields,
+  businessId,
   onClose,
 }: {
   name: string;
   fields: FieldDetail[];
+  businessId?: string;
   onClose: () => void;
 }) {
   // Local throwaway state so the controls feel real but submit nothing.
@@ -37,6 +39,7 @@ export function FormPreview({
             <div key={f.id} style={{ gridColumn: `span ${f.column_span} / span ${f.column_span}` }}>
               <FieldInput
                 field={f}
+                businessId={businessId}
                 value={values[f.field_key]}
                 onChange={(v) => setValues((p) => ({ ...p, [f.field_key]: v }))}
               />

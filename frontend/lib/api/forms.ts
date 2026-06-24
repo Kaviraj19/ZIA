@@ -67,3 +67,17 @@ export function listVersions(
     `/businesses/${businessId}/forms/${formId}/versions`,
   );
 }
+
+/** Distinct values of one column on a (published) source form — for lookup fields. */
+export function listLookupValues(
+  businessId: string,
+  sourceFormId: string,
+  fieldKey: string,
+  search?: string,
+): Promise<string[]> {
+  const q = new URLSearchParams({ field_key: fieldKey, limit: "50" });
+  if (search) q.set("search", search);
+  return apiFetch<string[]>(
+    `/businesses/${businessId}/forms/${sourceFormId}/lookup-values?${q}`,
+  );
+}
