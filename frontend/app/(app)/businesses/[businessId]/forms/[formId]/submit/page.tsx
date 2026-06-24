@@ -86,7 +86,7 @@ export default function SubmitFormPage() {
     return (
       <div className="mx-auto max-w-2xl">
         <BackLink businessId={businessId} />
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-900/30 dark:text-amber-300">
           This form isn&apos;t published yet, so it can&apos;t accept submissions.
         </div>
       </div>
@@ -97,10 +97,10 @@ export default function SubmitFormPage() {
     return (
       <div className="mx-auto max-w-2xl">
         <BackLink businessId={businessId} />
-        <div className="rounded-xl border border-green-200 bg-green-50 p-8 text-center">
+        <div className="rounded-xl border border-green-200 bg-green-50 p-8 text-center dark:border-green-500/30 dark:bg-green-900/20">
           <div className="mb-2 text-3xl">✓</div>
-          <h2 className="text-lg font-semibold text-slate-900">Submission received</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Submission received</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Your response to “{form.name}” was recorded.
           </p>
           <div className="mt-5 flex justify-center gap-2">
@@ -127,22 +127,22 @@ export default function SubmitFormPage() {
       <BackLink businessId={businessId} />
 
       <div className="mb-5 flex items-center gap-2">
-        <h1 className="text-2xl font-bold text-slate-900">{form.name}</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{form.name}</h1>
         <Badge tone="green">v{form.current_version}</Badge>
       </div>
       {form.description && (
-        <p className="mb-5 text-sm text-slate-500">{form.description}</p>
+        <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">{form.description}</p>
       )}
 
       {errors.__form && (
-        <div className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400">
           {errors.__form}
         </div>
       )}
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800"
       >
         <div className="grid grid-cols-12 gap-4">
           {fields.map((f) => (
@@ -174,7 +174,7 @@ export default function SubmitFormPage() {
           ))}
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 pt-4">
+        <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
           <Button type="submit" loading={submitMut.isPending}>
             Submit
           </Button>
@@ -188,7 +188,7 @@ function BackLink({ businessId }: { businessId: string }) {
   return (
     <Link
       href={`/businesses/${businessId}/forms`}
-      className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-800"
+      className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
     >
       ← Forms
     </Link>

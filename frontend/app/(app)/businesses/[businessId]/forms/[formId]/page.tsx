@@ -45,6 +45,7 @@ export default function FormEditorPage() {
   const [showPublish, setShowPublish] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [deletingField, setDeletingField] = useState<FieldDetail | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const formQ = useQuery({
     queryKey: ["form", businessId, formId],
@@ -62,6 +63,24 @@ export default function FormEditorPage() {
   const selected = fields.find((f) => f.id === selectedId) ?? null;
   const everPublished = !!formQ.data?.submission_table_name;
   const dataFieldCount = fields.filter((f) => !FIELD_TYPE_MAP[f.field_type].isLayout).length;
+
+  // Fields frozen into the active published version have a typed column (and
+  // possibly data), so they can't be deleted. Newly-added draft fields can.
+  const versionsQ = useQuery({
+    queryKey: ["versions", businessId, formId],
+    queryFn: () => formsApi.listVersions(businessId, formId),
+    enabled: everPublished,
+  });
+  const publishedKeys = useMemo(() => {
+    const active = versionsQ.data?.find((v) => v.is_active);
+    const snapshotFields =
+      (active?.schema_snapshot as {
+        fields?: { field_key: string; is_data_field?: boolean }[];
+      })?.fields ?? [];
+    return new Set(
+      snapshotFields.filter((f) => f.is_data_field).map((f) => f.field_key),
+    );
+  }, [versionsQ.data]);
 
   const invalidateFields = () =>
     qc.invalidateQueries({ queryKey: ["fields", businessId, formId] });
@@ -98,8 +117,11 @@ export default function FormEditorPage() {
     onSuccess: () => {
       invalidateFields();
       setDeletingField(null);
+      setDeleteError(null);
       setSelectedId(null);
     },
+    onError: (e) =>
+      setDeleteError(e instanceof ApiError ? e.message : "Failed to delete field."),
   });
 
   const addValMut = useMutation({
@@ -149,11 +171,11 @@ export default function FormEditorPage() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Link
           href={`/businesses/${businessId}/forms`}
-          className="text-sm text-slate-500 hover:text-slate-800"
+          className="text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
         >
           ← Forms
         </Link>
-        <h1 className="text-xl font-bold text-slate-900">{form.name}</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">{form.name}</h1>
         <Badge tone={form.status === "published" ? "green" : "slate"}>
           {form.status}
         </Badge>
@@ -184,12 +206,12 @@ export default function FormEditorPage() {
       {/* 3-column builder */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr_320px]">
         {/* Palette */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
           <FieldPalette onAdd={(t) => addMut.mutate(t)} disabled={addMut.isPending} />
         </div>
 
         {/* Canvas */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
           {fieldsQ.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
           {!fieldsQ.isLoading && fields.length === 0 && (
             <div className="flex h-48 items-center justify-center text-center text-sm text-slate-400">
@@ -206,15 +228,15 @@ export default function FormEditorPage() {
                     onClick={() => setSelectedId(f.id)}
                     className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${
                       active
-                        ? "border-brand-400 bg-brand-50"
-                        : "border-slate-200 hover:bg-slate-50"
+                        ? "border-brand-400 bg-brand-50 dark:border-brand-500/50 dark:bg-brand-500/15"
+                        : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50"
                     }`}
                   >
                     <span className="w-4 text-center text-xs text-slate-400">
                       {meta.icon}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-slate-800">
+                      <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
                         {f.label}
                         {f.is_required && <span className="ml-0.5 text-red-500">*</span>}
                       </div>
@@ -232,7 +254,7 @@ export default function FormEditorPage() {
                           reorder(i, -1);
                         }}
                         disabled={i === 0}
-                        className="rounded px-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30"
+                        className="rounded px-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-600"
                         aria-label="Move up"
                       >
                         ↑
@@ -243,7 +265,7 @@ export default function FormEditorPage() {
                           reorder(i, 1);
                         }}
                         disabled={i === fields.length - 1}
-                        className="rounded px-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30"
+                        className="rounded px-1 text-slate-400 hover:bg-slate-200 disabled:opacity-30 dark:hover:bg-slate-600"
                         aria-label="Move down"
                       >
                         ↓
@@ -251,15 +273,16 @@ export default function FormEditorPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+                          setDeleteError(null);
                           setDeletingField(f);
                         }}
-                        disabled={everPublished}
+                        disabled={publishedKeys.has(f.field_key)}
                         title={
-                          everPublished
-                            ? "Fields can't be deleted after publishing"
+                          publishedKeys.has(f.field_key)
+                            ? "This field is in a published version and can't be deleted"
                             : "Delete field"
                         }
-                        className="rounded px-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                        className="rounded px-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                         aria-label="Delete field"
                       >
                         ✕
@@ -273,7 +296,7 @@ export default function FormEditorPage() {
         </div>
 
         {/* Config */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
           {selected ? (
             <FieldConfigPanel
               key={selected.id}
@@ -331,9 +354,14 @@ export default function FormEditorPage() {
       <ConfirmDialog
         open={!!deletingField}
         title="Delete field"
-        message={`Delete "${deletingField?.label}"? This can't be undone.`}
+        message={
+          deleteError ?? `Delete "${deletingField?.label}"? This can't be undone.`
+        }
         loading={deleteMut.isPending}
-        onCancel={() => setDeletingField(null)}
+        onCancel={() => {
+          setDeletingField(null);
+          setDeleteError(null);
+        }}
         onConfirm={() => deletingField && deleteMut.mutate(deletingField.id)}
       />
     </div>

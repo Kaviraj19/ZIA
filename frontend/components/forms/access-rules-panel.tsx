@@ -78,13 +78,13 @@ export function AccessRulesPanel({
         </Button>
       }
     >
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
         Control which roles can submit and view this form&apos;s submissions. A
         role with no checkboxes has no access.
       </p>
 
       {roles.length === 0 ? (
-        <p className="text-sm text-amber-700">
+        <p className="text-sm text-amber-700 dark:text-amber-400">
           Create roles first (Roles tab) to grant form access.
         </p>
       ) : (
@@ -101,13 +101,13 @@ export function AccessRulesPanel({
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {roles.map((role) => {
                 const rule = ruleByRole.get(role.id);
                 return (
                   <tr key={role.id}>
                     <td className="py-2 pr-3">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-100">
                         <span
                           className="h-2.5 w-2.5 rounded-full"
                           style={{ background: role.color ?? "#94a3b8" }}

@@ -15,7 +15,7 @@ interface FieldInputProps {
 }
 
 const inputCls =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-500";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500";
 
 /**
  * Renders the control for a single form field. Layout fields (section_header,
@@ -36,15 +36,15 @@ export function FieldInput({
   if (t === "section_header") {
     return (
       <div className="pt-2">
-        <h3 className="text-base font-semibold text-slate-800">{field.label}</h3>
+        <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">{field.label}</h3>
         {field.help_text && (
-          <p className="text-sm text-slate-500">{field.help_text}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{field.help_text}</p>
         )}
       </div>
     );
   }
   if (t === "divider") {
-    return <hr className="my-2 border-slate-200" />;
+    return <hr className="my-2 border-slate-200 dark:border-slate-700" />;
   }
 
   const options = field.options ?? [];
@@ -132,7 +132,7 @@ export function FieldInput({
         return (
           <div className="space-y-1.5">
             {options.map((o) => (
-              <label key={o.value} className="flex items-center gap-2 text-sm text-slate-700">
+              <label key={o.value} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={arr.includes(o.value)}
@@ -158,7 +158,7 @@ export function FieldInput({
         return (
           <div className="space-y-1.5">
             {options.map((o) => (
-              <label key={o.value} className="flex items-center gap-2 text-sm text-slate-700">
+              <label key={o.value} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <input
                   type="radio"
                   name={field.id}
@@ -216,12 +216,12 @@ export function FieldInput({
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">
+      <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
         {field.label}
         {field.is_required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
       {control()}
-      {field.help_text && <p className="mt-1 text-xs text-slate-500">{field.help_text}</p>}
+      {field.help_text && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{field.help_text}</p>}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );

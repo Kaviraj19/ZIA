@@ -12,7 +12,7 @@ export function FieldPalette({
 }) {
   return (
     <div className="space-y-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
         Add field
       </h3>
       {FIELD_GROUPS.map((group) => (
@@ -26,7 +26,7 @@ export function FieldPalette({
                 key={f.type}
                 onClick={() => onAdd(f.type)}
                 disabled={disabled}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-brand-400 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-brand-400 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700/40 dark:text-slate-200 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/15"
                 title={f.label}
               >
                 <span className="w-4 shrink-0 text-center text-slate-400">

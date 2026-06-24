@@ -157,6 +157,26 @@ async def test_cannot_delete_field_after_publish(client: AsyncClient, admin_head
     assert resp.status_code == 422
 
 
+async def test_can_delete_field_added_after_publish(client: AsyncClient, admin_headers: dict):
+    """A field added since the last publish has no typed column yet, so it can
+    still be deleted even though the form is published."""
+    ctx = await bootstrap_business_with_platform_user(client, admin_headers)
+    biz, headers = ctx["business"]["id"], ctx["pu_headers"]
+
+    form = await create_form(client, headers, business_id=biz, name="Growing")
+    await add_field(client, headers, business_id=biz, form_id=form["id"],
+                    label="Name", field_type="text")
+    await publish_form(client, headers, business_id=biz, form_id=form["id"])
+
+    # Added after the first publish — not part of the active version snapshot.
+    fresh = await add_field(client, headers, business_id=biz, form_id=form["id"],
+                            label="Nickname", field_type="text")
+    resp = await client.delete(
+        f"{API}/businesses/{biz}/forms/{form['id']}/fields/{fresh['id']}", headers=headers
+    )
+    assert resp.status_code == 204, resp.text
+
+
 async def test_member_cannot_manage_forms(client: AsyncClient, admin_headers: dict):
     ctx = await bootstrap_business_with_platform_user(client, admin_headers)
     biz, headers = ctx["business"]["id"], ctx["pu_headers"]

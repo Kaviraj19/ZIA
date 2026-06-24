@@ -158,11 +158,24 @@ async def delete_field(
     form = await get_form(db, business_id=business_id, form_id=form_id)
     field = await get_field(db, form_id=form_id, field_id=field_id)
     if _is_published(form):
-        # A published form already has typed columns; dropping a field would
-        # orphan data. Fields are additive after the first publish.
-        raise ValidationError(
-            "Cannot delete fields after the form has been published; archive the form instead"
-        )
+        # A published form has typed columns for the fields frozen into its
+        # active version; dropping one of those would orphan submission data.
+        # Fields added since the last publish have no column yet, so they (and
+        # layout fields, which never get a column) remain safe to delete.
+        # Local import avoids a circular dep (publish_service imports field_service).
+        from app.services.publish_service import get_active_version
+
+        version = await get_active_version(db, form_id=form_id)
+        published_keys = {
+            f["field_key"]
+            for f in (version.schema_snapshot.get("fields", []) if version else [])
+            if f.get("is_data_field")
+        }
+        if field.field_key in published_keys:
+            raise ValidationError(
+                "This field is part of a published version and can't be deleted; "
+                "add new fields freely or archive the form instead"
+            )
     await db.delete(field)
     await record_audit(
         db,

@@ -47,10 +47,10 @@ export function VersionHistory({
           return (
             <li
               key={v.id}
-              className="rounded-lg border border-slate-200 px-3 py-2.5"
+              className="rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-700"
             >
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">
                   v{v.version_number}
                 </span>
                 {v.is_active && <Badge tone="green">Active</Badge>}
@@ -58,7 +58,7 @@ export function VersionHistory({
                   {formatDateTime(v.published_at)}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {fieldCount} field{fieldCount === 1 ? "" : "s"}
                 {v.changelog ? ` · ${v.changelog}` : ""}
               </p>

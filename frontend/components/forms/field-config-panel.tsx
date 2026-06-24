@@ -75,17 +75,17 @@ export function FieldConfigPanel({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           Field settings
         </h3>
         <Badge tone="slate">{meta.label}</Badge>
       </div>
 
-      <div className="rounded-lg bg-slate-50 px-3 py-2">
+      <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-700/50">
         <div className="text-[11px] uppercase tracking-wide text-slate-400">
           Field key (column)
         </div>
-        <code className="text-xs text-slate-600">{field.field_key}</code>
+        <code className="text-xs text-slate-600 dark:text-slate-300">{field.field_key}</code>
         {published && (
           <p className="mt-1 text-[11px] text-slate-400">
             Key and type are locked after publishing.
@@ -121,7 +121,7 @@ export function FieldConfigPanel({
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={required}
@@ -130,7 +130,7 @@ export function FieldConfigPanel({
               />
               Required
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={unique}
@@ -273,12 +273,12 @@ function OptionsEditor({
 }) {
   return (
     <div>
-      <p className="mb-1.5 text-sm font-medium text-slate-700">Options</p>
+      <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">Options</p>
       <div className="space-y-2">
         {options.map((o, i) => (
           <div key={i} className="flex items-center gap-1.5">
             <input
-              className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               placeholder="Label"
               value={o.label}
               onChange={(e) => {
@@ -292,7 +292,7 @@ function OptionsEditor({
               }}
             />
             <input
-              className="w-28 rounded-md border border-slate-300 px-2 py-1 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-28 rounded-md border border-slate-300 px-2 py-1 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               placeholder="value"
               value={o.value}
               onChange={(e) => {
@@ -348,8 +348,8 @@ function ValidationEditor({
   }
 
   return (
-    <div className="border-t border-slate-200 pt-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
         Validation rules
       </p>
 
@@ -360,12 +360,12 @@ function ValidationEditor({
         {field.validations.map((v) => (
           <div
             key={v.id}
-            className="flex items-center justify-between rounded-md bg-slate-50 px-2 py-1.5 text-xs"
+            className="flex items-center justify-between rounded-md bg-slate-50 px-2 py-1.5 text-xs dark:bg-slate-700/50"
           >
             <div className="min-w-0">
-              <span className="font-medium text-slate-700">{v.validation_type}</span>
+              <span className="font-medium text-slate-700 dark:text-slate-200">{v.validation_type}</span>
               {v.validation_value && (
-                <code className="ml-1 text-slate-500">{v.validation_value}</code>
+                <code className="ml-1 text-slate-500 dark:text-slate-400">{v.validation_value}</code>
               )}
               <span className="block truncate text-slate-400">{v.error_message}</span>
             </div>
@@ -380,7 +380,7 @@ function ValidationEditor({
         ))}
       </div>
 
-      <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-2.5">
+      <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
         <Select
           label="Rule"
           value={type}

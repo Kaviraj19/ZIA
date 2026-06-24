@@ -86,17 +86,17 @@ export default function SubmissionsPage() {
     <div>
       <Link
         href={`/businesses/${businessId}/forms`}
-        className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-800"
+        className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
       >
         ← Forms
       </Link>
 
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             {formQ.data?.name ?? "Submissions"}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Form responses</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Form responses</p>
         </div>
         <Link href={`/businesses/${businessId}/forms/${formId}/submit`}>
           <Button>Fill out</Button>
@@ -104,7 +104,7 @@ export default function SubmissionsPage() {
       </div>
 
       {forbidden ? (
-        <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
           You don&apos;t have permission to view submissions for this form.
         </div>
       ) : (
@@ -184,20 +184,20 @@ export default function SubmissionsPage() {
           }
         >
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <Badge tone={STATUS_TONE[viewing.status] ?? "slate"}>
                 {viewing.status}
               </Badge>
               <span>v{viewing.form_version}</span>
               <span>· {formatDateTime(viewing.created_at)}</span>
             </div>
-            <dl className="divide-y divide-slate-100">
+            <dl className="divide-y divide-slate-100 dark:divide-slate-700">
               {Object.entries(viewing.data).map(([key, value]) => (
                 <div key={key} className="grid grid-cols-3 gap-2 py-2">
-                  <dt className="text-sm font-medium text-slate-600">
+                  <dt className="text-sm font-medium text-slate-600 dark:text-slate-400">
                     {labelByKey.get(key) ?? key}
                   </dt>
-                  <dd className="col-span-2 text-sm text-slate-800">
+                  <dd className="col-span-2 text-sm text-slate-800 dark:text-slate-200">
                     {formatValue(value)}
                   </dd>
                 </div>
