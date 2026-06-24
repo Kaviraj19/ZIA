@@ -9,7 +9,7 @@ import * as businessesApi from "@/lib/api/businesses";
 // ── Global nav (non-workspace pages) ─────────────────────────────────────────
 
 const GLOBAL_NAV = [
-  { href: "/dashboard", label: "Home" },
+  { href: "/dashboard", label: "Home", superAdminOnly: true },
   { href: "/businesses", label: "Businesses" },
   { href: "/admin/users", label: "Platform Users", superAdminOnly: true },
   { href: "/admin/businesses", label: "All Businesses", superAdminOnly: true },
