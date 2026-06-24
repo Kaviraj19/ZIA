@@ -7,33 +7,28 @@ import type { EffectiveRole } from "@/lib/stores/auth-store";
 import type { User } from "@/lib/types";
 import * as authApi from "@/lib/api/auth";
 import * as businessesApi from "@/lib/api/businesses";
-import * as assignmentsApi from "@/lib/api/assignments";
+import * as membersApi from "@/lib/api/members";
 
-/**
- * Determines the effective UI role for a platform_user.
- * - If the user appears in any business's platform-users list → "platform_user"
- * - If not found in any business (or all 403) → "business_member"
- */
+// Business members have a Member record and appear in listMembers.
+// Platform users have a PlatformAssignment record and do NOT appear in listMembers.
+// listAssignments requires SuperAdmin — cannot be used here.
 async function resolveEffectiveRole(user: User): Promise<EffectiveRole> {
   if (user.platform_role === "super_admin") return "super_admin";
   try {
     const businesses = await businessesApi.listBusinesses({ limit: 100, offset: 0 });
     for (const biz of businesses.items) {
       try {
-        const assignments = await assignmentsApi.listAssignments(biz.id, {
-          limit: 100,
-          offset: 0,
-        });
-        if (assignments.items.some((a) => a.user_id === user.id)) {
-          return "platform_user";
+        const members = await membersApi.listMembers(biz.id, { limit: 200, offset: 0 });
+        if (members.items.some((m) => m.user_id === user.id)) {
+          return "business_member";
         }
       } catch {
-        // 403 or network error for this business — not a platform user here
+        // 403 or network error for this business — skip
       }
     }
-    return "business_member";
+    return "platform_user"; // not found in any members list
   } catch {
-    return "platform_user"; // safe fallback: don't accidentally restrict a real platform user
+    return "platform_user"; // safe fallback
   }
 }
 
