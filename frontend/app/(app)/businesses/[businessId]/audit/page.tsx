@@ -48,7 +48,7 @@ export default function BusinessAuditPage() {
       />
 
       {forbidden ? (
-        <div className=”rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300”>
+        <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
           You need the “View analytics &amp; audit” capability to see this log.
         </div>
       ) : (
